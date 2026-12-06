@@ -399,8 +399,11 @@ public final class WebServer {
             dashboard.put("watchedDirectories", watcherService != null ? watcherService.getWatchedDirectories().size() : 0);
             
             // Connection status for top-right badge - sync with /api/dashboard
-            boolean connected = watcherService != null && watcherService.isRunning();
+            boolean connected = true; // Server is running if we're handling this request
             dashboard.put("connected", connected);
+            
+            // Uptime in milliseconds for frontend formatting
+            dashboard.put("uptimeMs", System.currentTimeMillis() - startTime);
             
             // Configuration
             dashboard.put("minSeverity", config.getMinSeverity().name());
@@ -413,8 +416,15 @@ public final class WebServer {
             dashboard.put("lastBaselineDir", config.getLastBaselineDir() != null ? config.getLastBaselineDir().toString() : "");
 
             // Log analysis stats
-            dashboard.put("logsScanned", 0);
-            dashboard.put("threatsFound", 0);
+            int logsScanned = 0;
+            int threatsFound = 0;
+            if (lastScanReport != null) {
+                ScanReport report = lastScanReport;
+                logsScanned = report.getAllLogEntries().size();
+                threatsFound = report.getSuspiciousEntries().size();
+            }
+            dashboard.put("logsScanned", logsScanned);
+            dashboard.put("threatsFound", threatsFound);
 
             // Chart data - threats by category (empty if no scans)
             List<Map<String, Object>> threatsByCategory = new ArrayList<>();
@@ -554,6 +564,7 @@ public final class WebServer {
                     ruleName = entry.getThreatMatches().get(0).getRule().getName();
                 }
                 alert.put("ruleName", ruleName);
+                alert.put("rule", ruleName);  // Alias for frontend compatibility (renderAnalysisResults uses t.rule)
                 alert.put("message", entry.getMessage());
                 return alert;
             }).collect(Collectors.toList());
@@ -1132,15 +1143,39 @@ public final class WebServer {
                 ScanReport report = WebServer.this.generateDemoReport();
                 WebServer.this.lastScanReport = report;
 
+                // Build alerts/results/threats array with proper field names for frontend
+                List<Map<String, Object>> alerts = report.getSuspiciousEntries().stream().limit(100).map(entry -> {
+                    Map<String, Object> alert = new LinkedHashMap<>();
+                    alert.put("lineNumber", entry.getLineNumber());
+                    alert.put("timestamp", entry.getTimestamp());
+                    alert.put("level", entry.getLevel());
+                    alert.put("severity", entry.getSeverity() != null ? entry.getSeverity().name() : "UNKNOWN");
+                    
+                    // Get rule name from threat matches
+                    String ruleName = "Unknown";
+                    if (!entry.getThreatMatches().isEmpty()) {
+                        ruleName = entry.getThreatMatches().get(0).getRule().getName();
+                    }
+                    alert.put("ruleName", ruleName);
+                    alert.put("rule", ruleName);  // Alias for frontend compatibility
+                    alert.put("message", entry.getMessage());
+                    return alert;
+                }).collect(Collectors.toList());
+
+                ScanReport.LogAnalysisSummary summary = report.getLogSummary();
+                
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("scanId", report.getScanId());
                 result.put("timestamp", report.getEndTime().toString());
                 result.put("threats", report.getSuspiciousEntries().size());
-                result.put("criticalCount", ((ScanReport.LogAnalysisSummary) report.getLogSummary()).getCriticalThreats());
-                result.put("highCount", ((ScanReport.LogAnalysisSummary) report.getLogSummary()).getHighThreats());
-                result.put("mediumCount", ((ScanReport.LogAnalysisSummary) report.getLogSummary()).getMediumThreats());
-                result.put("lowCount", ((ScanReport.LogAnalysisSummary) report.getLogSummary()).getLowThreats());
-                result.put("totalLines", ((ScanReport.LogAnalysisSummary) report.getLogSummary()).getTotalLinesAnalyzed());
+                result.put("criticalCount", summary.getCriticalThreats());
+                result.put("highCount", summary.getHighThreats());
+                result.put("mediumCount", summary.getMediumThreats());
+                result.put("lowCount", summary.getLowThreats());
+                result.put("totalLines", summary.getTotalLinesAnalyzed());
+                result.put("alerts", alerts);
+                result.put("results", alerts);  // Alias for compatibility
+                result.put("suspiciousCount", report.getSuspiciousEntries().size());
 
                 sendJson(exchange, 200, result);
             } catch (Exception e) {

@@ -12,12 +12,12 @@
     const state = {
         currentView: 'dashboard',
         sidebarOpen: true,
-        ws: null,
-        wsReconnectTimer: null,
+        pollTimer: null,
         fimEvents: [],
         scanReport: null,
         rules: [],
-        config: {}
+        editingRuleId: null,
+        watcherRunning: false
     };
 
     // ============================================================
@@ -25,24 +25,25 @@
     // ============================================================
 
     const dom = {
-        // Sidebar
         sidebar: null,
         sidebarToggle: null,
         navItems: null,
-        // Views
         views: {},
-        // Top bar
         pageTitle: null,
         pageSubtitle: null,
         wsStatus: null,
-        // Dashboard
+        systemStatus: null,
         statCards: {},
         // Log Analyzer
         logFileInput: null,
         logContent: null,
         analyzeBtn: null,
-        analyzeResults: null,
+        logResultsTable: null,
+        logResultsSummary: null,
         logNoResults: null,
+        logMinSeverity: null,
+        logMaxLines: null,
+        logSearchInput: null,
         // FIM
         fimTargetDir: null,
         fimBaselineDir: null,
@@ -52,6 +53,8 @@
         fimStopWatchBtn: null,
         fimEventsTable: null,
         fimEventCount: null,
+        fimTypeFilter: null,
+        fimSeverityFilter: null,
         // Rules
         rulesTable: null,
         ruleModal: null,
@@ -59,7 +62,8 @@
         // Reports
         exportFormat: null,
         exportBtn: null,
-        // Modals
+        reportOutputDir: null,
+        // Modals & Toasts
         folderDialogBtn: null,
         fileDialogBtn: null,
         toastContainer: null
@@ -69,12 +73,10 @@
     // INITIALIZATION
     // ============================================================
 
-    document.addEventListener('DOMContentLoaded', async () => {
+    document.addEventListener('DOMContentLoaded', () => {
         cacheDOM();
         bindEvents();
-        await initWebSocket();
-        await loadConfig();
-        await loadDashboard();
+        initPolling();
         showView('dashboard');
         console.log('[AEGIS] Application initialized');
     });
@@ -83,16 +85,19 @@
         dom.sidebar = document.getElementById('sidebar');
         dom.sidebarToggle = document.getElementById('sidebar-toggle');
         dom.navItems = document.querySelectorAll('[data-view]');
-        dom.pageTitle = document.getElementById('pageTitle');
-        dom.pageSubtitle = document.getElementById('pageSubtitle');
-        dom.wsStatus = document.getElementById('wsStatus');
+        dom.pageTitle = document.getElementById('pageTitle') || document.getElementById('page-title');
+        dom.pageSubtitle = document.getElementById('pageSubtitle') || document.getElementById('page-subtitle');
+        dom.wsStatus = document.getElementById('wsStatus') || document.getElementById('ws-status');
+        dom.systemStatus = document.getElementById('system-status')
+            || document.getElementById('connection-status')
+            || document.querySelector('.status-badge');
 
         // Views
         document.querySelectorAll('[data-view-id]').forEach(v => {
             dom.views[v.dataset.viewId] = v;
         });
 
-        // Dashboard stats - use the actual IDs from index.html
+        // Dashboard stats
         dom.statCards = {
             logsScanned: document.getElementById('stat-logs-scanned'),
             threatsFound: document.getElementById('stat-threats-found'),
@@ -102,7 +107,7 @@
 
         // Log Analyzer
         dom.logFileInput = document.getElementById('log-file-input');
-        dom.logContent = document.getElementById('logContent');
+        dom.logContent = document.getElementById('logContent') || document.getElementById('log-content');
         dom.analyzeBtn = document.getElementById('btn-analyze-logs');
         dom.logResultsTable = document.getElementById('log-results-table');
         dom.logResultsSummary = document.getElementById('log-results-summary');
@@ -120,6 +125,8 @@
         dom.fimStopWatchBtn = document.getElementById('btn-stop-watcher');
         dom.fimEventsTable = document.getElementById('fim-changes-table');
         dom.fimEventCount = document.getElementById('fimEventCount');
+        dom.fimTypeFilter = document.getElementById('fim-filter-type');
+        dom.fimSeverityFilter = document.getElementById('fim-filter-severity');
 
         // Rules
         dom.rulesTable = document.getElementById('rules-table');
@@ -129,18 +136,24 @@
         // Reports
         dom.exportFormat = document.getElementById('report-format');
         dom.exportBtn = document.getElementById('btn-generate-report');
+        dom.reportOutputDir = document.getElementById('report-output-dir');
 
-        // Dialogs
+        // Dialogs & Toasts
         dom.folderDialogBtn = document.getElementById('folderDialogBtn');
         dom.fileDialogBtn = document.getElementById('fileDialogBtn');
-
-        // Toast container
         dom.toastContainer = document.getElementById('toast-container');
     }
 
     function bindEvents() {
         // Sidebar toggle
         dom.sidebarToggle?.addEventListener('click', toggleSidebar);
+
+        // Theme toggle
+        const themeBtn = document.getElementById('theme-toggle') || document.querySelector('[data-theme-toggle]');
+        themeBtn?.addEventListener('click', () => {
+            const current = document.documentElement.getAttribute('data-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+        });
 
         // Navigation
         dom.navItems.forEach(item => {
@@ -151,36 +164,42 @@
             });
         });
 
-        // View All buttons - switch to corresponding main view + update header
-        document.getElementById('view-all-logs')?.addEventListener('click', () => {
-            showView('logs');
-            dom.pageTitle.textContent = 'Log Analyzer';
-            dom.pageSubtitle.textContent = 'Analyze logs for threats and anomalies';
-        });
-
-        document.getElementById('view-all-fim')?.addEventListener('click', () => {
-            showView('fim');
-            dom.pageTitle.textContent = 'File Integrity Monitor';
-            dom.pageSubtitle.textContent = 'Monitor file system changes in real-time';
-        });
+        // View All shortcuts on Dashboard
+        document.getElementById('view-all-logs')?.addEventListener('click', () => showView('logs'));
+        document.getElementById('view-all-fim')?.addEventListener('click', () => showView('fim'));
 
         // Log Analyzer
-        document.getElementById('btn-browse-log')?.addEventListener('click', () => openDialog('file'));
+        document.getElementById('btn-browse-log')?.addEventListener('click', () => openDialog('file', dom.logFileInput));
+        dom.logFileInput?.addEventListener('click', (e) => {
+            if (dom.logFileInput.type !== 'file') {
+                e.preventDefault();
+                openDialog('file', dom.logFileInput);
+            }
+        });
         document.getElementById('btn-analyze-logs')?.addEventListener('click', analyzeLog);
         document.getElementById('btn-clear-logs')?.addEventListener('click', clearLogResults);
-        document.getElementById('log-file-input')?.addEventListener('change', handleLogFileSelect);
         document.getElementById('log-min-severity')?.addEventListener('change', applyLogFilters);
         document.getElementById('log-max-lines')?.addEventListener('change', applyLogFilters);
         document.getElementById('log-search')?.addEventListener('input', applyLogFilters);
         document.getElementById('btn-load-demo-logs')?.addEventListener('click', loadDemoLogs);
 
         // FIM
-        document.getElementById('btn-browse-target')?.addEventListener('click', () => openDialog('folder'));
-        document.getElementById('btn-browse-baseline')?.addEventListener('click', () => openDialog('file'));
+        document.getElementById('btn-browse-target')?.addEventListener('click', () => openDialog('folder', dom.fimTargetDir, true));
+        document.getElementById('btn-browse-baseline')?.addEventListener('click', () => openDialog('file', dom.fimBaselineDir, false));
+
+        dom.fimTargetDir?.addEventListener('input', function() {
+            const targetDir = this.value.trim();
+            if (targetDir && dom.fimBaselineDir) {
+                dom.fimBaselineDir.value = getDefaultBaselinePath(targetDir);
+            }
+        });
+
         document.getElementById('btn-create-baseline')?.addEventListener('click', createBaseline);
         document.getElementById('btn-scan-fim')?.addEventListener('click', scanFIM);
         document.getElementById('btn-start-watcher')?.addEventListener('click', startWatch);
         document.getElementById('btn-stop-watcher')?.addEventListener('click', stopWatch);
+        dom.fimTypeFilter?.addEventListener('change', renderFIMEvents);
+        dom.fimSeverityFilter?.addEventListener('change', renderFIMEvents);
 
         // Rules
         document.getElementById('btn-add-rule')?.addEventListener('click', () => openRuleModal());
@@ -190,19 +209,17 @@
         document.getElementById('modal-cancel')?.addEventListener('click', closeModals);
 
         // Reports
-        document.getElementById('btn-browse-report-dir')?.addEventListener('click', () => openDialog('folder'));
+        document.getElementById('btn-browse-report-dir')?.addEventListener('click', () => openDialog('folder', dom.reportOutputDir));
         document.getElementById('btn-generate-report')?.addEventListener('click', exportReport);
 
-        // Dialogs
-        dom.folderDialogBtn?.addEventListener('click', () => openDialog('folder'));
-        dom.fileDialogBtn?.addEventListener('click', () => openDialog('file'));
+        // Generic Dialog buttons
+        dom.folderDialogBtn?.addEventListener('click', () => openDialog('folder', dom.fimTargetDir, true));
+        dom.fileDialogBtn?.addEventListener('click', () => openDialog('file', dom.logFileInput));
 
-        // Modal close
+        // Modal close buttons & backdrop
         document.querySelectorAll('[data-modal-close]').forEach(btn => {
             btn.addEventListener('click', closeModals);
         });
-
-        // Click outside modal to close
         document.querySelectorAll('.modal-overlay').forEach(overlay => {
             overlay.addEventListener('click', (e) => {
                 if (e.target === overlay) closeModals();
@@ -211,59 +228,26 @@
     }
 
     // ============================================================
-    // WEBSOCKET
+    // HTTP POLLING (Replaces unsupported WebSocket)
     // ============================================================
 
-    async function initWebSocket() {
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${protocol}//${window.location.host}/api/fim/events/stream`;
-
-        try {
-            state.ws = new WebSocket(wsUrl);
-            state.ws.onopen = () => updateWSStatus('connected');
-            state.ws.onmessage = (event) => handleWSMessage(event.data);
-            state.ws.onclose = () => {
-                updateWSStatus('disconnected');
-                scheduleReconnect();
-            };
-            state.ws.onerror = () => updateWSStatus('error');
-        } catch (e) {
-            console.error('[WS] Failed to connect:', e);
-            updateWSStatus('error');
-            scheduleReconnect();
-        }
-    }
-
-    function scheduleReconnect() {
-        if (state.wsReconnectTimer) clearTimeout(state.wsReconnectTimer);
-        state.wsReconnectTimer = setTimeout(initWebSocket, 5000);
+    function initPolling() {
+        updateWSStatus('connected');
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(async () => {
+            if (state.currentView === 'dashboard') {
+                await loadDashboard();
+            } else if (state.currentView === 'fim' && state.watcherRunning) {
+                await pollFIMEvents();
+            }
+        }, 5000);
     }
 
     function updateWSStatus(status) {
         const dot = dom.wsStatus?.querySelector('.ws-dot');
         const text = dom.wsStatus?.querySelector('.ws-text');
-        if (dot) {
-            dot.className = 'ws-dot ' + status;
-        }
-        if (text) {
-            text.textContent = status.charAt(0).toUpperCase() + status.slice(1);
-        }
-    }
-
-    function handleWSMessage(data) {
-        try {
-            const msg = JSON.parse(data);
-            if (msg.events && Array.isArray(msg.events)) {
-                msg.events.forEach(event => {
-                    state.fimEvents.unshift(event);
-                    if (state.fimEvents.length > 1000) state.fimEvents.pop();
-                });
-                if (state.currentView === 'fim') renderFIMEvents();
-                updateStatCard('fimEvents', state.fimEvents.length);
-            }
-        } catch (e) {
-            console.error('[WS] Parse error:', e);
-        }
+        if (dot) dot.className = 'ws-dot ' + status;
+        if (text) text.textContent = status === 'connected' ? 'Server Connected' : 'Disconnected';
     }
 
     // ============================================================
@@ -271,16 +255,14 @@
     // ============================================================
 
     function showView(viewId) {
-        // Update nav
         dom.navItems.forEach(item => {
             item.classList.toggle('active', item.dataset.view === viewId);
         });
 
-        // Hide all views by removing 'active' class
         Object.values(dom.views).forEach(v => {
             v.classList.remove('active');
         });
-        // Show target view by adding 'active' class
+
         const targetView = dom.views[viewId];
         if (targetView) {
             targetView.classList.add('active');
@@ -288,7 +270,6 @@
 
         state.currentView = viewId;
 
-        // Update page title
         const titles = {
             dashboard: { title: 'Command Dashboard', subtitle: 'Real-time security posture overview' },
             logs: { title: 'Log Analyzer', subtitle: 'Analyze logs for threats and anomalies' },
@@ -297,13 +278,12 @@
             reports: { title: 'Reports & Export', subtitle: 'Generate and export security reports' }
         };
         const t = titles[viewId] || titles.dashboard;
-        dom.pageTitle.textContent = t.title;
-        dom.pageSubtitle.textContent = t.subtitle;
+        if (dom.pageTitle) dom.pageTitle.textContent = t.title;
+        if (dom.pageSubtitle) dom.pageSubtitle.textContent = t.subtitle;
 
-        // Load view-specific data
         switch (viewId) {
             case 'dashboard': loadDashboard(); break;
-            case 'logs': loadLogAnalyzer(); break;
+            case 'logs': break;
             case 'fim': loadFIM(); break;
             case 'rules': loadRules(); break;
             case 'reports': loadReports(); break;
@@ -312,12 +292,12 @@
 
     function toggleSidebar() {
         state.sidebarOpen = !state.sidebarOpen;
-        dom.sidebar.classList.toggle('collapsed', !state.sidebarOpen);
-        dom.sidebarToggle.setAttribute('aria-expanded', state.sidebarOpen);
+        dom.sidebar?.classList.toggle('collapsed', !state.sidebarOpen);
+        dom.sidebarToggle?.setAttribute('aria-expanded', state.sidebarOpen);
     }
 
     // ============================================================
-    // API HELPERS
+    // API HELPERS & NATIVE DIALOGS
     // ============================================================
 
     async function api(path, options = {}) {
@@ -326,11 +306,78 @@
             credentials: 'same-origin'
         };
         const res = await fetch(path, { ...defaults, ...options });
+        const ct = res.headers.get('content-type') || '';
         if (!res.ok) {
-            const err = await res.json().catch(() => ({ message: res.statusText }));
-            throw new Error(err.message || `HTTP ${res.status}`);
+            if (ct.includes('application/json')) {
+                const err = await res.json().catch(() => ({ message: res.statusText }));
+                throw new Error(err.message || err.error || `HTTP ${res.status}`);
+            }
+            throw new Error(`HTTP ${res.status}`);
+        }
+        if (!ct.includes('application/json')) {
+            throw new Error('Unexpected non-JSON response from server');
         }
         return res.json();
+    }
+
+    // Try multiple candidate JSON endpoints cleanly without throwing HTML parse errors
+    async function postFirstJson(endpoints, payload = null) {
+        const options = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin'
+        };
+        if (payload !== null) {
+            options.body = JSON.stringify(payload);
+        }
+
+        let lastErr = 'Endpoint not found on server';
+        for (const ep of endpoints) {
+            try {
+                const res = await fetch(ep, options);
+                const ct = res.headers.get('content-type') || '';
+                if (!ct.includes('application/json')) {
+                    continue;
+                }
+                const data = await res.json();
+                if (!res.ok) {
+                    lastErr = data.message || data.error || `HTTP ${res.status}`;
+                    continue;
+                }
+                return data;
+            } catch (e) {
+                lastErr = e.message;
+            }
+        }
+        throw new Error(lastErr);
+    }
+
+    // Save baseline OUTSIDE the watched target folder so it never triggers false CREATED alerts
+    function getDefaultBaselinePath(targetDir) {
+        const clean = targetDir.replace(/[\\/]+$/, '');
+        const lastSlash = Math.max(clean.lastIndexOf('\\'), clean.lastIndexOf('/'));
+        if (lastSlash > 2) {
+            const parentDir = clean.substring(0, lastSlash);
+            const folderName = clean.substring(lastSlash + 1) || 'fim';
+            return `${parentDir}\\${folderName}_baseline.json`;
+        }
+        return 'baselines\\baseline.json';
+    }
+
+    async function openDialog(type, targetInput, isTargetDir = false) {
+        const endpoint = type === 'folder' ? '/api/dialog/folder' : '/api/dialog/file';
+        try {
+            const data = await api(endpoint);
+            const selectedPath = data.path || data.filePath || data.directory || '';
+            if (selectedPath && targetInput) {
+                targetInput.value = selectedPath;
+                if (isTargetDir && dom.fimBaselineDir) {
+                    dom.fimBaselineDir.value = getDefaultBaselinePath(selectedPath);
+                }
+            }
+        } catch (e) {
+            showToast('Dialog error: ' + e.message, 'error');
+        }
     }
 
     // ============================================================
@@ -338,34 +385,31 @@
     // ============================================================
 
     async function loadDashboard() {
-        try {
-            const data = await api('/api/dashboard');
-            updateStatCard('logsScanned', data.logsScanned || 0);
-            updateStatCard('threatsFound', data.threatsFound || 0);
-            updateStatCard('fimEvents', data.fimEventsQueued || 0);
-            updateStatCard('uptime', formatUptime(data.uptimeMs || 0));
+        const statusEl = dom.systemStatus
+            || document.getElementById('system-status')
+            || document.getElementById('connection-status')
+            || document.querySelector('.status-badge');
 
-            // Render charts
+        try {
+            const data = await api('/api/dashboard/stats');
+            updateStatCard('logsScanned', data.logsScanned ?? data.totalLogsScanned ?? 0);
+            updateStatCard('threatsFound', data.threatsFound ?? data.totalThreats ?? 0);
+            updateStatCard('fimEvents', data.fimEventsQueued ?? data.fimEvents ?? data.totalFimEvents ?? 0);
+            updateStatCard('uptime', formatUptime(data.uptimeMs ?? data.uptime ?? 0));
+
             renderCategoryChart(data.threatsByCategory || []);
             renderTimelineChart(data.threatsByHour || []);
+            renderRecentScans(data.recentScans || data.recentThreats || []);
+            renderDashboardFIMEvents(data.recentFimEvents || state.fimEvents);
 
-            // Update recent scans
-            renderRecentScans(data.recentScans || []);
-
-            // Sync top-right Connected/Disconnected badge based on dashboard success
-            const statusEl = dom.systemStatus;
-            if (data.connected) {
-                statusEl.textContent = 'Connected';
-                statusEl.className = 'status-badge connected';
-            } else {
-                statusEl.textContent = 'Disconnected';
-                statusEl.className = 'status-badge disconnected';
+            updateWSStatus('connected');
+            if (statusEl) {
+                const isConnected = data.connected !== false;
+                statusEl.textContent = isConnected ? 'Connected' : 'Disconnected';
+                statusEl.className = isConnected ? 'status-badge connected' : 'status-badge disconnected';
             }
         } catch (e) {
             console.error('[Dashboard] Load error:', e);
-            showToast('Failed to load dashboard', 'error');
-            // Ensure badge shows Disconnected on error
-            const statusEl = dom.systemStatus;
             if (statusEl) {
                 statusEl.textContent = 'Disconnected';
                 statusEl.className = 'status-badge disconnected';
@@ -376,7 +420,6 @@
     function updateStatCard(id, value) {
         const el = dom.statCards[id];
         if (el) {
-            // Animate number change
             el.textContent = typeof value === 'number' ? value.toLocaleString() : value;
         }
     }
@@ -388,123 +431,134 @@
         return `${h}h ${m}m`;
     }
 
-    // ============================================================
-    // CHART RENDERING
-    // ============================================================
-
     function renderCategoryChart(data) {
         const canvas = document.getElementById('chart-categories');
+        if (!canvas) return;
         const ctx = canvas.getContext('2d');
         const total = data.reduce((sum, item) => sum + (item.count || 0), 0);
 
-        // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         if (total === 0 || data.length === 0) {
-            // Render empty state - use actual colors since CSS variables don't work in canvas
-            ctx.fillStyle = '#6b7280'; // gray-500
+            ctx.fillStyle = '#6b7280';
             ctx.font = 'bold 14px system-ui';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('No threat data', canvas.width / 2, canvas.height / 2);
-            ctx.fillText('Load a log to analyze', canvas.width / 2, canvas.height / 2 + 16);
+            ctx.fillText('No threat data', canvas.width / 2, canvas.height / 2 - 8);
+            ctx.fillText('Load a log to analyze', canvas.width / 2, canvas.height / 2 + 12);
             return;
         }
 
-        // Simple bar chart
         const barWidth = (canvas.width - 40) / data.length;
         const maxCount = Math.max(...data.map(item => item.count || 1));
-        const scale = (canvas.height - 40) / maxCount;
+        const scale = (canvas.height - 50) / maxCount;
 
         data.forEach((item, i) => {
             const x = 20 + i * barWidth + barWidth / 2;
-            const y = canvas.height - (item.count || 0) * scale - 20;
             const h = (item.count || 0) * scale;
+            const y = canvas.height - h - 25;
 
-            ctx.fillStyle = item.severity === 'critical' ? '#dc2626' : // accent-crimson
-                           item.severity === 'high' ? '#f59e0b' : // accent-amber
-                           item.severity === 'medium' ? '#10b981' : // accent-emerald
-                           '#06b6d4'; // accent-cyan
+            const sev = (item.severity || '').toLowerCase();
+            ctx.fillStyle = sev === 'critical' ? '#dc2626' :
+                sev === 'high' ? '#f59e0b' :
+                    sev === 'medium' ? '#10b981' : '#06b6d4';
             ctx.fillRect(x - barWidth / 4, y, barWidth / 2, h);
 
-            // Label
-            ctx.fillStyle = '#f3f4f6'; // text-primary
+            ctx.fillStyle = '#f3f4f6';
             ctx.font = '10px system-ui';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
-            ctx.fillText(item.name || 'Unnamed', x, canvas.height - 10);
+            ctx.fillText(item.name || item.category || 'Threat', x, canvas.height - 8);
         });
     }
 
     function renderTimelineChart(data) {
         const canvas = document.getElementById('chart-timeline');
+        if (!canvas) return;
         const ctx = canvas.getContext('2d');
         const total = data.reduce((sum, item) => sum + (item.count || 0), 0);
 
-        // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         if (total === 0 || data.length === 0) {
-            // Render empty state - use actual colors since CSS variables don't work in canvas
-            ctx.fillStyle = '#6b7280'; // gray-500
+            ctx.fillStyle = '#6b7280';
             ctx.font = 'bold 14px system-ui';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('No threat data', canvas.width / 2, canvas.height / 2);
-            ctx.fillText('Load a log to analyze', canvas.width / 2, canvas.height / 2 + 16);
+            ctx.fillText('No threat data', canvas.width / 2, canvas.height / 2 - 8);
+            ctx.fillText('Load a log to analyze', canvas.width / 2, canvas.height / 2 + 12);
             return;
         }
 
-        // Simple line chart
-        ctx.strokeStyle = '#06b6d4'; // accent-cyan
+        const maxVal = Math.max(...data.map(item => item.count || 0), 1);
+        ctx.strokeStyle = '#06b6d4';
         ctx.lineWidth = 2;
         ctx.beginPath();
 
         const points = data.map((item, i) => {
             const x = 20 + (i / Math.max(1, data.length - 1)) * (canvas.width - 40);
-            const y = canvas.height - 20 - (item.count || 0) * (canvas.height - 40) / Math.max(1, total);
+            const y = canvas.height - 25 - ((item.count || 0) / maxVal) * (canvas.height - 45);
             return { x, y };
         });
 
-        if (points.length > 0) {
-            ctx.moveTo(points[0].x, points[0].y);
-            for (let i = 1; i < points.length; i++) {
-                ctx.lineTo(points[i].x, points[i].y);
-            }
-            ctx.stroke();
-
-            // Fill area
-            ctx.fillStyle = 'rgba(6, 182, 212, 0.15)';
-            ctx.lineTo(points[points.length - 1].x, canvas.height - 20);
-            ctx.lineTo(points[0].x, canvas.height - 20);
-            ctx.closePath();
-            ctx.fill();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) {
+            ctx.lineTo(points[i].x, points[i].y);
         }
+        ctx.stroke();
 
-        // Draw labels
-        ctx.fillStyle = '#f3f4f6'; // text-primary
-        ctx.font = '10px system-ui';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        data.forEach((item, i) => {
-            const x = 20 + (i / Math.max(1, data.length - 1)) * (canvas.width - 40);
-            ctx.fillText(item.name || 'Unnamed', x, canvas.height - 8);
-        });
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.15)';
+        ctx.lineTo(points[points.length - 1].x, canvas.height - 25);
+        ctx.lineTo(points[0].x, canvas.height - 25);
+        ctx.closePath();
+        ctx.fill();
     }
 
     function renderRecentScans(scans) {
-        const container = document.getElementById('recentScans');
+        const container = document.getElementById('recentScans') || document.getElementById('recent-suspicious-body');
         if (!container) return;
-        if (!scans.length) {
-            container.innerHTML = '<div class="empty-state">No recent scans</div>';
+        if (!scans || !scans.length) {
+            if (container.tagName === 'TBODY') {
+                container.innerHTML = '<tr><td colspan="4" class="empty-cell">No suspicious activity yet</td></tr>';
+            } else {
+                container.innerHTML = '<div class="empty-state">No recent scans</div>';
+            }
             return;
         }
-        container.innerHTML = scans.map(s => `
-            <div class="scan-item">
-                <span class="scan-name">${escapeHtml(s.name || 'Unknown')}</span>
-                <span class="scan-time">${formatTime(s.time)}</span>
-                <span class="scan-threats">${s.threats || 0} threats</span>
-            </div>
+        if (container.tagName === 'TBODY') {
+            container.innerHTML = scans.slice(0, 5).map(s => `
+                <tr>
+                    <td>${escapeHtml(formatTime(s.timestamp || s.time))}</td>
+                    <td><span class="badge ${(s.severity || 'medium').toLowerCase()}">${escapeHtml(s.severity || 'MEDIUM')}</span></td>
+                    <td>${escapeHtml(s.rule || s.ruleName || s.name || 'Rule')}</td>
+                    <td>${escapeHtml(s.message || `${s.threats || 0} threats detected`)}</td>
+                </tr>
+            `).join('');
+        } else {
+            container.innerHTML = scans.map(s => `
+                <div class="scan-item">
+                    <span class="scan-name">${escapeHtml(s.name || s.rule || 'Scan')}</span>
+                    <span class="scan-time">${escapeHtml(formatTime(s.time || s.timestamp))}</span>
+                    <span class="scan-threats">${s.threats || 0} threats</span>
+                </div>
+            `).join('');
+        }
+    }
+
+    function renderDashboardFIMEvents(events) {
+        const tbody = document.getElementById('dashboard-fim-body');
+        if (!tbody) return;
+        if (!events || !events.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No FIM events yet</td></tr>';
+            return;
+        }
+        tbody.innerHTML = events.slice(0, 5).map(e => `
+            <tr>
+                <td>${escapeHtml(formatTime(e.timestamp))}</td>
+                <td>${escapeHtml(e.type || e.changeType || 'MODIFIED')}</td>
+                <td>${escapeHtml(extractFimFileName(e))}</td>
+                <td><span class="badge ${(e.severity || 'medium').toLowerCase()}">${escapeHtml(e.severity || 'MEDIUM')}</span></td>
+            </tr>
         `).join('');
     }
 
@@ -512,97 +566,63 @@
     // LOG ANALYZER
     // ============================================================
 
-    async function loadLogAnalyzer() {
-        // Nothing to load initially
-    }
-
-    function handleLogFileSelect(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            dom.logContent.value = evt.target.result;
-        };
-        reader.readAsText(file);
-    }
-
     async function analyzeLog() {
-        const content = dom.logContent.value.trim();
-        const filePath = dom.logFileInput.value; // This is fake path, we'll use content
+        const content = dom.logContent ? dom.logContent.value.trim() : '';
+        const filePath = dom.logFileInput ? dom.logFileInput.value.trim() : '';
 
         if (!content && !filePath) {
-            showToast('Please provide log content or select a file', 'warning');
+            showToast('Please select a log file or enter log content', 'warning');
             return;
         }
 
-        dom.analyzeBtn.disabled = true;
-        dom.analyzeBtn.innerHTML = '<span class="spinner"></span> Analyzing...';
+        if (dom.analyzeBtn) {
+            dom.analyzeBtn.disabled = true;
+            dom.analyzeBtn.textContent = 'Analyzing...';
+        }
 
         try {
             const data = await api('/api/logs/analyze', {
                 method: 'POST',
-                body: JSON.stringify({ content })
+                body: JSON.stringify({
+                    content,
+                    filePath,
+                    minSeverity: dom.logMinSeverity?.value || 'MEDIUM',
+                    maxLines: parseInt(dom.logMaxLines?.value || '10000', 10)
+                })
             });
-            state.scanReport = data;
-            renderAnalysisResults(data);
-            showToast('Analysis complete', 'success');
+            const entries = data.threats || data.suspiciousEntries || data.entries || [];
+            state.scanReport = { ...data, threats: entries };
+            applyLogFilters();
+            await loadDashboard();
+            showToast(`Analysis complete: ${entries.length} threats found`, 'success');
         } catch (e) {
             showToast('Analysis failed: ' + e.message, 'error');
         } finally {
-            dom.analyzeBtn.disabled = false;
-            dom.analyzeBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> Analyze';
+            if (dom.analyzeBtn) {
+                dom.analyzeBtn.disabled = false;
+                dom.analyzeBtn.textContent = 'Analyze';
+            }
         }
     }
 
     function clearLogResults() {
-        dom.logContent.value = '';
-        dom.logFileInput.value = '';
+        if (dom.logContent) dom.logContent.value = '';
+        if (dom.logFileInput) dom.logFileInput.value = '';
+        state.scanReport = null;
         if (dom.logResultsTable) dom.logResultsTable.style.display = 'none';
         if (dom.logResultsSummary) dom.logResultsSummary.style.display = 'none';
         if (dom.logNoResults) dom.logNoResults.style.display = '';
         showToast('Log results cleared', 'info');
     }
 
-    function loadDemoLogs() {
+    async function loadDemoLogs() {
         try {
-            fetch('/api/logs/demo', {
-                method: 'POST',
-                credentials: 'same-origin'
-            }).then(res => {
-                if (!res.ok) {
-                    return res.text().then(text => { throw new Error(text || `HTTP ${res.status}`); });
-                }
-                return res.json();
-            }).then(data => {
-                state.scanReport = {
-                    scanId: data.scanId,
-                    timestamp: data.timestamp,
-                    threats: [],
-                    summary: {
-                        critical: data.criticalCount,
-                        high: data.highCount,
-                        medium: data.mediumCount,
-                        low: data.lowCount
-                    },
-                    logSummary: {
-                        totalLinesAnalyzed: data.totalLines,
-                        suspiciousLinesCount: data.threats,
-                        threatPercentage: 0.254,
-                        criticalThreats: data.criticalCount,
-                        highThreats: data.highCount,
-                        mediumThreats: data.mediumCount,
-                        lowThreats: data.lowCount,
-                        infoThreats: 0,
-                        analysisDurationMs: 45000
-                    },
-                    suspiciousEntries: [],
-                    integrityChanges: []
-                };
-                renderAnalysisResults(state.scanReport);
-                showToast('Demo logs loaded', 'success');
-            }).catch(e => {
-                showToast('Failed to load demo logs: ' + e.message, 'error');
-            });
+            const data = await api('/api/logs/demo', { method: 'POST' });
+            const entries = data.threats || data.suspiciousEntries || data.entries || [];
+            state.scanReport = { ...data, threats: entries };
+            applyLogFilters();
+            await loadDashboard();
+            showToast(`Demo logs loaded (${entries.length} threats)`, 'success');
         } catch (e) {
             showToast('Failed to load demo logs: ' + e.message, 'error');
         }
@@ -610,7 +630,7 @@
 
     function applyLogFilters() {
         const severity = dom.logMinSeverity?.value || 'MEDIUM';
-        const maxLines = parseInt(dom.logMaxLines?.value || '10000');
+        const maxLines = parseInt(dom.logMaxLines?.value || '10000', 10);
         const search = (dom.logSearchInput?.value || '').toLowerCase();
         renderAnalysisResults(state.scanReport, severity, maxLines, search);
     }
@@ -619,78 +639,73 @@
         const table = dom.logResultsTable;
         const summary = dom.logResultsSummary;
         const noResults = dom.logNoResults;
-        if (!table || !summary || !noResults) return;
+        if (!table) return;
 
         const threats = report?.threats || [];
-
-        // Filter threats by severity
         const severityOrder = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, INFO: 4 };
-        const filteredThreats = threats.filter(t => {
+        const minRank = severityOrder[severity.toUpperCase()] ?? 2;
+
+        let filteredThreats = threats.filter(t => {
             const tSeverity = (t.severity || 'MEDIUM').toUpperCase();
-            return severityOrder[tSeverity] <= severityOrder[severity.toUpperCase()];
+            return (severityOrder[tSeverity] ?? 3) <= minRank;
         });
 
-        // Filter by search term
         if (search) {
-            const searchLower = search.toLowerCase();
-            const matchingThreats = [];
-            for (const t of filteredThreats) {
-                const msgLower = (t.message || '').toLowerCase();
-                if (msgLower.includes(searchLower)) {
-                    matchingThreats.push(t);
-                }
-            }
-            filteredThreats = matchingThreats;
+            filteredThreats = filteredThreats.filter(t =>
+                (t.message || '').toLowerCase().includes(search) ||
+                (t.rule || t.ruleName || '').toLowerCase().includes(search)
+            );
         }
 
-        // Apply max lines
         const displayedThreats = filteredThreats.slice(0, maxLines);
 
         if (displayedThreats.length === 0) {
             table.style.display = 'none';
-            summary.style.display = 'none';
-            noResults.style.display = '';
+            if (summary) summary.style.display = 'none';
+            if (noResults) noResults.style.display = '';
             return;
         }
 
-        // Show table and summary, hide empty state
         table.style.display = '';
-        summary.style.display = '';
-        noResults.style.display = 'none';
+        if (noResults) noResults.style.display = 'none';
+        if (summary) {
+            summary.style.display = '';
+            summary.innerHTML = `
+                <span class="badge">${displayedThreats.length}</span> entries,
+                <span class="badge critical">${displayedThreats.filter(t => (t.severity || '').toUpperCase() === 'CRITICAL').length}</span> critical,
+                <span class="badge high">${displayedThreats.filter(t => (t.severity || '').toUpperCase() === 'HIGH').length}</span> high,
+                <span class="badge medium">${displayedThreats.filter(t => (t.severity || '').toUpperCase() === 'MEDIUM').length}</span> medium
+            `;
+        }
 
-        // Update summary
-        summary.innerHTML = `
-            <span class="badge" id="result-total">${displayedThreats.length}</span> entries, 
-            <span class="badge critical" id="result-critical">${displayedThreats.filter(t => (t.severity || '').toUpperCase() === 'CRITICAL').length}</span> critical,
-            <span class="badge high" id="result-high">${displayedThreats.filter(t => (t.severity || '').toUpperCase() === 'HIGH').length}</span> high,
-            <span class="badge medium" id="result-medium">${displayedThreats.filter(t => (t.severity || '').toUpperCase() === 'MEDIUM').length}</span> medium
-        `;
-
-        // Render table
         const tbody = table.querySelector('tbody');
         if (!tbody) return;
 
         tbody.innerHTML = displayedThreats.map((t, i) => `
             <tr>
                 <td>${i + 1}</td>
-                <td>${t.timestamp || ''}</td>
-                <td><span class="badge ${(t.severity || 'LOW').toLowerCase()}">${t.severity || 'LOW'}</span></td>
-                <td>${t.rule || 'N/A'}</td>
-                <td>${t.ruleName || ''}</td>
-                <td>${t.message ? t.message.substring(0, 100) + (t.message.length > 100 ? '…' : '') : ''}</td>
+                <td>${escapeHtml(t.timestamp || '')}</td>
+                <td><span class="badge ${(t.severity || 'LOW').toLowerCase()}">${escapeHtml(t.severity || 'LOW')}</span></td>
+                <td>${escapeHtml(t.rule || t.ruleName || 'N/A')}</td>
+                <td>${escapeHtml(t.message ? t.message.substring(0, 120) + (t.message.length > 120 ? '...' : '') : '')}</td>
             </tr>
         `).join('');
     }
 
     // ============================================================
-    // FIM
+    // FILE INTEGRITY MONITOR (FIM)
     // ============================================================
 
     async function loadFIM() {
         try {
             const data = await api('/api/fim/baseline');
-            dom.fimTargetDir.value = data.baselineDir || '';
-            dom.fimBaselineDir.value = data.baselineDir || '';
+            const defaultDir = data.baselineDir || 'C:\\Users\\pc\\Downloads';
+            if (dom.fimTargetDir && !dom.fimTargetDir.value) {
+                dom.fimTargetDir.value = defaultDir;
+            }
+            if (dom.fimBaselineDir && !dom.fimBaselineDir.value) {
+                dom.fimBaselineDir.value = getDefaultBaselinePath(dom.fimTargetDir?.value || defaultDir);
+            }
             renderFIMEvents();
         } catch (e) {
             console.error('[FIM] Load error:', e);
@@ -698,68 +713,45 @@
     }
 
     async function createBaseline() {
-        const targetDir = dom.fimTargetDir.value.trim();
-        const baselineName = dom.fimBaselineName.value.trim();
-
+        const targetDir = dom.fimTargetDir?.value.trim();
         if (!targetDir) {
             showToast('Please select a target directory', 'warning');
             return;
         }
 
-        dom.fimCreateBaselineBtn.disabled = true;
-        dom.fimCreateBaselineBtn.innerHTML = '<span class="spinner"></span> Creating...';
+        let baselineFile = dom.fimBaselineDir?.value.trim() || getDefaultBaselinePath(targetDir);
+        const normTarget = targetDir.replace(/[\\/]+$/, '').toLowerCase() + '\\';
+        if (baselineFile.toLowerCase().startsWith(normTarget)) {
+            baselineFile = getDefaultBaselinePath(targetDir);
+            if (dom.fimBaselineDir) dom.fimBaselineDir.value = baselineFile;
+        }
+
+        if (dom.fimCreateBaselineBtn) {
+            dom.fimCreateBaselineBtn.disabled = true;
+            dom.fimCreateBaselineBtn.textContent = 'Creating...';
+        }
 
         try {
+            const recursive = document.getElementById('fim-recursive')?.checked ?? true;
+            const followSymlinks = document.getElementById('fim-symlinks')?.checked ?? false;
             const data = await api('/api/fim/baseline', {
                 method: 'POST',
-                body: JSON.stringify({ targetDir, baselineName })
+                body: JSON.stringify({ targetDir, baselineFile, baselineName: baselineFile, recursive, followSymlinks })
             });
-            showToast(`Baseline created: ${data.fileCount} files`, 'success');
-            dom.fimBaselineName.value = '';
+            showToast(`Baseline created: ${data.fileCount || 0} files`, 'success');
         } catch (e) {
             showToast('Failed to create baseline: ' + e.message, 'error');
         } finally {
-            dom.fimCreateBaselineBtn.disabled = false;
-            dom.fimCreateBaselineBtn.textContent = 'Create Baseline';
-        }
-    }
-
-    async function startWatch() {
-        const targetDir = dom.fimTargetDir.value.trim();
-        if (!targetDir) {
-            showToast('Please select a target directory', 'warning');
-            return;
-        }
-
-        try {
-            await api('/api/fim/monitor/start', {
-                method: 'POST',
-                body: JSON.stringify({ targetDir })
-            });
-            dom.fimStartWatchBtn.disabled = true;
-            dom.fimStopWatchBtn.disabled = false;
-            showToast('Real-time monitoring started', 'success');
-        } catch (e) {
-            showToast('Failed to start monitoring: ' + e.message, 'error');
-        }
-    }
-
-    async function stopWatch() {
-        try {
-            await api('/api/fim/monitor/stop', {
-                method: 'POST'
-            });
-            dom.fimStartWatchBtn.disabled = false;
-            dom.fimStopWatchBtn.disabled = true;
-            showToast('Monitoring stopped', 'info');
-        } catch (e) {
-            showToast('Failed to stop monitoring: ' + e.message, 'error');
+            if (dom.fimCreateBaselineBtn) {
+                dom.fimCreateBaselineBtn.disabled = false;
+                dom.fimCreateBaselineBtn.textContent = 'Create Baseline';
+            }
         }
     }
 
     async function scanFIM() {
-        const targetDir = dom.fimTargetDir.value.trim();
-        const baselineFile = dom.fimBaselineDir.value.trim();
+        const targetDir = dom.fimTargetDir?.value.trim();
+        const baselineFile = dom.fimBaselineDir?.value.trim();
 
         if (!targetDir || !baselineFile) {
             showToast('Please select both target directory and baseline file', 'warning');
@@ -771,11 +763,105 @@
                 method: 'POST',
                 body: JSON.stringify({ targetDir, baselineFile })
             });
-            showToast(`Scan completed: ${data.summary?.added || 0} added, ${data.summary?.modified || 0} modified, ${data.summary?.deleted || 0} deleted`, 'success');
-            // Refresh events to show scan results
+            const changes = data.changes || data.events || [];
+            state.fimEvents = changes.slice(0, 500);
             renderFIMEvents();
+            await loadDashboard();
+            const s = data.summary || {};
+            showToast(`Scan completed: ${s.added || 0} added, ${s.modified || 0} modified, ${s.deleted || 0} deleted`, 'success');
         } catch (e) {
             showToast('Scan failed: ' + e.message, 'error');
+        }
+    }
+
+    async function startWatch() {
+        const targetDir = dom.fimTargetDir?.value.trim();
+        if (!targetDir) {
+            showToast('Please select a target directory', 'warning');
+            return;
+        }
+
+        try {
+            await postFirstJson([
+                '/api/fim/watch',
+                '/api/fim/start',
+                '/api/fim/monitor/start',
+                '/api/fim/watch/start'
+            ], {
+                targetDir,
+                directory: targetDir,
+                path: targetDir,
+                baselineFile: dom.fimBaselineDir?.value.trim() || ''
+            });
+
+            state.watcherRunning = true;
+            if (dom.fimStartWatchBtn) dom.fimStartWatchBtn.disabled = true;
+            if (dom.fimStopWatchBtn) dom.fimStopWatchBtn.disabled = false;
+            updateWatcherUI(true, 1);
+            showToast('Real-time monitoring started', 'success');
+        } catch (e) {
+            showToast('Failed to start monitoring: ' + e.message, 'error');
+        }
+    }
+
+    async function stopWatch() {
+        try {
+            await postFirstJson([
+                '/api/fim/unwatch',
+                '/api/fim/stop',
+                '/api/fim/monitor/stop',
+                '/api/fim/watch/stop'
+            ]);
+        } catch (_) {}
+
+        state.watcherRunning = false;
+        if (dom.fimStartWatchBtn) dom.fimStartWatchBtn.disabled = false;
+        if (dom.fimStopWatchBtn) dom.fimStopWatchBtn.disabled = true;
+        updateWatcherUI(false, 0);
+        showToast('Monitoring stopped', 'info');
+    }
+
+    function updateWatcherUI(running, count) {
+        const statusEl = document.getElementById('fim-status') || document.getElementById('watcher-status');
+        const countEl = document.getElementById('fim-watched-count') || document.getElementById('watched-dirs-count');
+        if (statusEl) statusEl.textContent = running ? 'Running' : 'Stopped';
+        if (countEl) countEl.textContent = String(count);
+    }
+
+    async function pollFIMEvents() {
+        for (const ep of ['/api/fim/events', '/api/fim/changes', '/api/fim/status']) {
+            try {
+                const data = await api(ep);
+                const incoming = data.events || data.changes || [];
+                if (Array.isArray(incoming) && incoming.length > 0) {
+                    state.fimEvents = [...incoming, ...state.fimEvents].slice(0, 500);
+                    renderFIMEvents();
+                }
+                break;
+            } catch (_) {}
+        }
+    }
+
+    function extractFimFileName(e) {
+        const direct = e.file || e.filePath || e.path || e.fileName || e.name;
+        if (direct) return direct;
+        if (e.details && e.details.includes(':')) {
+            return e.details.split(':').slice(1).join(':').trim();
+        }
+        return '';
+    }
+
+    function toggleFimEmptyState(hasRows) {
+        const table = dom.fimEventsTable;
+        if (!table) return;
+        const card = table.closest('.card') || table.parentElement?.parentElement || table.parentElement;
+        if (!card) return;
+        card.querySelectorAll('.empty-state, #fim-no-changes, #fim-no-events').forEach(el => {
+            el.style.display = hasRows ? 'none' : '';
+        });
+        const wrapper = table.parentElement;
+        if (wrapper && wrapper.nextElementSibling && wrapper.nextElementSibling.tagName === 'DIV') {
+            wrapper.nextElementSibling.style.display = hasRows ? 'none' : '';
         }
     }
 
@@ -783,41 +869,46 @@
         const tbody = dom.fimEventsTable?.querySelector('tbody');
         if (!tbody) return;
 
-        const events = state.fimEvents.slice(0, 100);
-        if (!events.length) {
-            tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No events yet. Start monitoring to see changes.</td></tr>';
+        const typeFilter = (dom.fimTypeFilter?.value || 'ALL').toUpperCase();
+        const sevFilter = (dom.fimSeverityFilter?.value || 'ALL').toUpperCase();
+
+        const filtered = state.fimEvents.filter(e => {
+            const t = (e.type || e.changeType || '').toUpperCase();
+            const s = (e.severity || 'MEDIUM').toUpperCase();
+            if (typeFilter !== 'ALL' && t !== typeFilter) return false;
+            if (sevFilter !== 'ALL' && s !== sevFilter) return false;
+            return true;
+        });
+
+        toggleFimEmptyState(filtered.length > 0);
+
+        if (!filtered.length) {
+            tbody.innerHTML = '';
             return;
         }
 
-        tbody.innerHTML = events.map(e => `
-            <tr class="fim-event severity-${(e.severity || 'low').toLowerCase()}">
-                <td>${formatTime(e.timestamp)}</td>
-                <td><span class="badge badge-${(e.type || 'modified').toLowerCase()}">${e.type || 'MODIFIED'}</span></td>
-                <td>${escapeHtml(e.path || '')}</td>
-                <td>${escapeHtml(e.details || '')}</td>
-                <td><span class="badge badge-${(e.severity || 'low').toLowerCase()}">${(e.severity || 'LOW').toUpperCase()}</span></td>
+        tbody.innerHTML = filtered.slice(0, 100).map(e => `
+            <tr class="fim-event severity-${(e.severity || 'medium').toLowerCase()}">
+                <td>${escapeHtml(formatTime(e.timestamp))}</td>
+                <td>${escapeHtml(e.type || e.changeType || 'MODIFIED')}</td>
+                <td><span class="badge ${(e.severity || 'medium').toLowerCase()}">${escapeHtml(e.severity || 'MEDIUM')}</span></td>
+                <td>${escapeHtml(extractFimFileName(e))}</td>
+                <td>${escapeHtml(e.details || e.description || '')}</td>
             </tr>
         `).join('');
-
-        if (dom.fimEventCount) {
-            dom.fimEventCount.textContent = `${state.fimEvents.length} events`;
-        }
     }
 
     // ============================================================
-    // RULES ENGINE
+    // REGEX RULES ENGINE
     // ============================================================
 
     async function loadRules() {
         try {
             const data = await api('/api/rules');
-            state.rules = data.rules || [];
-            state.config.minSeverity = data.minSeverity;
-            state.config.enabledCount = data.enabledCount;
+            state.rules = Array.isArray(data) ? data : (data.rules || []);
             renderRules();
         } catch (e) {
-            console.error('[Rules] Load error:', e);
-            showToast('Failed to load rules', 'error');
+            showToast('Failed to load rules: ' + e.message, 'error');
         }
     }
 
@@ -825,202 +916,153 @@
         const tbody = dom.rulesTable?.querySelector('tbody');
         if (!tbody) return;
 
-        tbody.innerHTML = state.rules.map(rule => `
-            <tr data-rule-id="${escapeHtml(rule.id)}">
-                <td><input type="checkbox" ${rule.enabled ? 'checked' : ''} onchange="app.toggleRule('${escapeHtml(rule.id)}', this.checked)"></td>
-                <td>${escapeHtml(rule.name)}</td>
-                <td><code class="pattern">${escapeHtml(rule.pattern).substring(0, 60)}...</code></td>
-                <td><span class="badge badge-${(rule.severity || 'LOW').toLowerCase()}">${rule.severity}</span></td>
-                <td>${escapeHtml(rule.category)}</td>
+        if (!state.rules.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No detection rules configured.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = state.rules.map(r => `
+            <tr data-rule-id="${escapeHtml(r.id)}">
                 <td>
-                    <button class="btn-icon" onclick="app.editRule('${escapeHtml(rule.id)}')" title="Edit">
-                        <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 000-1.41l-2.34-2.34a.996.996 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
-                    </button>
-                    <button class="btn-icon danger" onclick="app.deleteRule('${escapeHtml(rule.id)}')" title="Delete">
-                        <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 002 2h8a2 2 0 002-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-                    </button>
+                    <input type="checkbox" data-action="toggle" data-id="${escapeHtml(r.id)}" ${r.enabled !== false ? 'checked' : ''}>
+                </td>
+                <td>${escapeHtml(r.name || r.id)}</td>
+                <td><code>${escapeHtml(r.pattern || '')}</code></td>
+                <td><span class="badge ${(r.severity || 'medium').toLowerCase()}">${escapeHtml(r.severity || 'MEDIUM')}</span></td>
+                <td>${escapeHtml(r.category || 'General')}</td>
+                <td>
+                    <button type="button" class="btn btn-sm" data-action="edit" data-id="${escapeHtml(r.id)}">Edit</button>
+                    <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${escapeHtml(r.id)}">Delete</button>
                 </td>
             </tr>
         `).join('');
     }
 
-    function handleRulesAction(e) {
-        const btn = e.target.closest('button');
-        if (!btn) return;
-        // Actions handled via onclick in renderRules
-    }
+    async function handleRulesAction(e) {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const action = target.dataset.action;
+        const id = target.dataset.id;
 
-    async function toggleRule(id, enabled) {
-        try {
-            await api('/api/rules/toggle', {
-                method: 'POST',
-                body: JSON.stringify({ id, enabled })
-            });
-            showToast(`Rule ${enabled ? 'enabled' : 'disabled'}`, 'success');
-        } catch (e) {
-            showToast('Failed to update rule: ' + e.message, 'error');
-            loadRules(); // Revert
+        if (action === 'toggle') {
+            try {
+                await api('/api/rules/toggle', {
+                    method: 'POST',
+                    body: JSON.stringify({ id, enabled: target.checked })
+                });
+                showToast('Rule status updated', 'success');
+            } catch (err) {
+                target.checked = !target.checked;
+                showToast('Failed to toggle rule: ' + err.message, 'error');
+            }
+        } else if (action === 'edit') {
+            const rule = state.rules.find(r => String(r.id) === String(id));
+            if (rule) openRuleModal(rule);
+        } else if (action === 'delete') {
+            try {
+                await api(`/api/rules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                await loadRules();
+                showToast('Rule deleted', 'info');
+            } catch (err) {
+                showToast('Failed to delete rule: ' + err.message, 'error');
+            }
         }
-    }
-
-    function editRule(id) {
-        const rule = state.rules.find(r => r.id === id);
-        if (!rule) return;
-        openRuleModal(rule);
-    }
-
-    function deleteRule(id) {
-        if (!confirm('Delete this rule?')) return;
-        api('/api/rules', {
-            method: 'DELETE',
-            body: JSON.stringify({ id })
-        }).then(() => {
-            showToast('Rule deleted', 'success');
-            loadRules();
-        }).catch(e => showToast('Failed to delete: ' + e.message, 'error'));
     }
 
     function openRuleModal(rule = null) {
-        const modal = dom.ruleModal;
-        const form = dom.ruleForm;
-        if (!modal || !form) return;
-
-        form.reset();
-        if (rule) {
-            form.dataset.ruleId = rule.id;
-            form.querySelector('[name="id"]').value = rule.id;
-            form.querySelector('[name="id"]').disabled = true;
-            form.querySelector('[name="name"]').value = rule.name;
-            form.querySelector('[name="pattern"]').value = rule.pattern;
-            form.querySelector('[name="severity"]').value = rule.severity;
-            form.querySelector('[name="category"]').value = rule.category;
-            form.querySelector('[name="description"]').value = rule.description || '';
-            modal.querySelector('.modal-title').textContent = 'Edit Rule';
-        } else {
-            delete form.dataset.ruleId;
-            form.querySelector('[name="id"]').disabled = false;
-            modal.querySelector('.modal-title').textContent = 'Create Rule';
+        state.editingRuleId = rule ? rule.id : null;
+        if (!dom.ruleModal) return;
+        if (dom.ruleForm) {
+            dom.ruleForm.reset();
+            if (rule) {
+                const nameInput = dom.ruleForm.querySelector('[name="name"]');
+                const patternInput = dom.ruleForm.querySelector('[name="pattern"]');
+                const severityInput = dom.ruleForm.querySelector('[name="severity"]');
+                const categoryInput = dom.ruleForm.querySelector('[name="category"]');
+                if (nameInput) nameInput.value = rule.name || '';
+                if (patternInput) patternInput.value = rule.pattern || '';
+                if (severityInput) severityInput.value = rule.severity || 'MEDIUM';
+                if (categoryInput) categoryInput.value = rule.category || 'General';
+            }
         }
-        modal.classList.remove('hidden');
-        form.querySelector('[name="name"]').focus();
-    }
-
-    function closeModals() {
-        document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
+        dom.ruleModal.classList.add('active');
+        dom.ruleModal.style.display = 'flex';
     }
 
     async function saveRule(e) {
         e.preventDefault();
-        const form = e.target;
-        const formData = new FormData(form);
-        const data = Object.fromEntries(formData);
+        if (!dom.ruleForm) return;
+        const formData = new FormData(dom.ruleForm);
+        const payload = {
+            id: state.editingRuleId,
+            name: formData.get('name'),
+            pattern: formData.get('pattern'),
+            severity: formData.get('severity') || 'MEDIUM',
+            category: formData.get('category') || 'General',
+            enabled: true
+        };
 
         try {
-            const isEdit = !!form.dataset.ruleId;
-            await api('/api/rules', {
-                method: isEdit ? 'PUT' : 'POST',
-                body: JSON.stringify(data)
-            });
-            showToast(isEdit ? 'Rule updated' : 'Rule created', 'success');
+            if (state.editingRuleId) {
+                await api(`/api/rules/${encodeURIComponent(state.editingRuleId)}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                await api('/api/rules', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+            }
             closeModals();
-            loadRules();
+            await loadRules();
+            showToast('Rule saved successfully', 'success');
         } catch (err) {
             showToast('Failed to save rule: ' + err.message, 'error');
         }
     }
 
+    function closeModals() {
+        document.querySelectorAll('.modal-overlay, .modal').forEach(m => {
+            m.classList.remove('active');
+            m.style.display = 'none';
+        });
+        state.editingRuleId = null;
+    }
+
     // ============================================================
-    // REPORTS
+    // REPORTS & EXPORT
     // ============================================================
 
-    async function loadReports() {
-        // Load recent reports list if needed
+    function loadReports() {
+        if (dom.reportOutputDir && !dom.reportOutputDir.value) {
+            dom.reportOutputDir.value = 'reports';
+        }
     }
 
     async function exportReport() {
-        const format = dom.exportFormat?.value || 'json';
-        if (!state.scanReport) {
-            showToast('No analysis report to export. Run an analysis first.', 'warning');
-            return;
+        const format = dom.exportFormat?.value || 'html';
+        const outputDir = dom.reportOutputDir?.value.trim() || 'reports';
+
+        if (dom.exportBtn) {
+            dom.exportBtn.disabled = true;
+            dom.exportBtn.textContent = 'Generating...';
         }
 
-        dom.exportBtn.disabled = true;
-        dom.exportBtn.innerHTML = '<span class="spinner"></span> Exporting...';
-
         try {
-            // Request the report export - backend returns the file with download headers
-            const res = await fetch(`/api/export?format=${format}`, {
-                method: 'GET',
-                credentials: 'same-origin'
-            });
-            if (!res.ok) {
-                const err = await res.text().catch(() => ({ message: res.statusText }));
-                throw new Error(err.message || `HTTP ${res.status}`);
-            }
-            
-            // Trigger browser download from the response file
-            const contentType = res.headers.get('content-type') || 'application/octet-stream';
-            const filename = res.headers.get('content-disposition')?.replace(/.*filename[^;=]*= *["']?([^"']+)["']?/, '$1') || `report.${format}`;
-            
-            // If no filename in header, use a default
-            if (!filename.includes('.')) {
-                filename = `scan-report_${new Date().toISOString().slice(0,10)}_${Date.now()}.${format}`;
-            }
-            
-            // Clone the response and create a download
-            const blob = await res.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-            
-            showToast(`Report exported: ${filename}`, 'success');
+            const data = await postFirstJson([
+                '/api/export',
+                '/api/reports/export',
+                '/api/reports/generate'
+            ], { format, outputDir });
+            showToast(`Report exported: ${data.filePath || data.path || format.toUpperCase()}`, 'success');
         } catch (e) {
-            showToast('Failed to export report: ' + e.message, 'error');
+            showToast('Export failed: ' + e.message, 'error');
         } finally {
-            dom.exportBtn.disabled = false;
-            dom.exportBtn.textContent = 'Export Report';
-        }
-    }
-
-    // ============================================================
-    // NATIVE DIALOGS
-    // ============================================================
-
-    async function openDialog(type) {
-        try {
-            const res = await fetch(`/api/dialog/${type}`, { method: 'GET', credentials: 'same-origin' });
-            if (!res.ok) {
-                const err = await res.text().catch(() => ({ message: res.statusText }));
-                throw new Error(err.message || `HTTP ${res.status}`);
+            if (dom.exportBtn) {
+                dom.exportBtn.disabled = false;
+                dom.exportBtn.textContent = 'Generate Report';
             }
-            const data = await res.json();
-            if (data.path) {
-                if (type === 'folder') {
-                    dom.fimTargetDir.value = data.path;
-                    dom.fimBaselineDir.value = data.path + '\\baseline.json';
-                } else if (type === 'file') {
-                    // Set the log file input path
-                    if (dom.logFileInput) {
-                        dom.logFileInput.value = data.path;
-                    }
-                    // Auto-analyze the selected file
-                    const content = await api('/api/logs/analyze', {
-                        method: 'POST',
-                        body: JSON.stringify({ filePath: data.path })
-                    });
-                    state.scanReport = content;
-                    renderAnalysisResults(content);
-                    showToast('File analyzed: ' + data.path, 'success');
-                }
-            }
-        } catch (e) {
-            console.error('[Dialog] Error:', e);
-            showToast('Dialog error: ' + e.message, 'error');
         }
     }
 
@@ -1029,84 +1071,33 @@
     // ============================================================
 
     function showToast(message, type = 'info') {
-        const container = dom.toastContainer;
-        if (!container) return;
-
+        if (!dom.toastContainer) {
+            console.log(`[Toast:${type}] ${message}`);
+            return;
+        }
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
-        toast.innerHTML = `
-            <span class="toast-icon">${getToastIcon(type)}</span>
-            <span class="toast-message">${escapeHtml(message)}</span>
-            <button class="toast-close" onclick="this.parentElement.remove()">
-                <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-            </button>
-        `;
-        container.appendChild(toast);
-
-        // Auto-remove
-        setTimeout(() => toast.remove(), 5000);
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+        setTimeout(() => {
+            toast.remove();
+        }, 4000);
     }
 
-    function getToastIcon(type) {
-        const icons = {
-            success: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>',
-            error: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>',
-            warning: '<svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>',
-            info: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>'
-        };
-        return icons[type] || icons.info;
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
-    function escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+    function formatTime(ts) {
+        if (!ts) return new Date().toLocaleTimeString();
+        if (typeof ts === 'number') return new Date(ts).toLocaleTimeString();
+        return String(ts);
     }
-
-    function formatTime(isoString) {
-        if (!isoString) return '-';
-        try {
-            const date = new Date(isoString);
-            return date.toLocaleTimeString() + ' ' + date.toLocaleDateString();
-        } catch {
-            return isoString;
-        }
-    }
-
-    // ============================================================
-    // CONFIG
-    // ============================================================
-
-    async function loadConfig() {
-        try {
-            const data = await api('/api/config');
-            state.config = data;
-        } catch (e) {
-            console.error('[Config] Load error:', e);
-        }
-    }
-
-    // ============================================================
-    // PUBLIC API
-    // ============================================================
-
-    window.app = {
-        showView,
-        toggleSidebar,
-        analyzeLog,
-        createBaseline,
-        startWatch,
-        stopWatch,
-        scanFIM,
-        toggleRule,
-        editRule,
-        deleteRule,
-        openRuleModal,
-        closeModals,
-        exportReport,
-        openDialog,
-        clearLogResults
-    };
 
 })();
