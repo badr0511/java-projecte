@@ -1,12 +1,10 @@
 package com.security.analyzer.service;
 
 import com.security.analyzer.config.AppConfig;
-import com.security.analyzer.model.FileHashRecord;
 import com.security.analyzer.model.IntegrityChange;
 
 import java.io.IOException;
 import java.nio.file.*;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.*;
 import java.util.concurrent.*;
@@ -21,12 +19,12 @@ public final class RealTimeWatcherService {
 
     private final AppConfig config;
     private final FileIntegrityService fimService;
-    private final WatchService watchService;
+    private WatchService watchService;
     private final Map<WatchKey, Path> registeredKeys = new ConcurrentHashMap<>();
-    private final ExecutorService executor;
+    private ExecutorService executor;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Map<String, Long> lastEventTime = new ConcurrentHashMap<>();
-    private final long debounceMs = 500; // Debounce window in milliseconds
+    private final long debounceMs = 500;
 
     private Consumer<IntegrityChange> changeCallback;
     private Consumer<String> errorCallback;
@@ -34,35 +32,35 @@ public final class RealTimeWatcherService {
     public RealTimeWatcherService(AppConfig config, FileIntegrityService fimService) throws IOException {
         this.config = config != null ? config : AppConfig.getInstance();
         this.fimService = fimService != null ? fimService : new FileIntegrityService(this.config);
-        this.watchService = FileSystems.getDefault().newWatchService();
-        this.executor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "FIM-Watcher");
-            t.setDaemon(true);
-            return t;
-        });
+        initResources();
     }
 
-    /**
-     * Set callback for detected changes.
-     */
+    private synchronized void initResources() throws IOException {
+        if (this.watchService == null) {
+            this.watchService = FileSystems.getDefault().newWatchService();
+        }
+        if (this.executor == null || this.executor.isShutdown() || this.executor.isTerminated()) {
+            this.executor = Executors.newCachedThreadPool(r -> {
+                Thread t = new Thread(r, "FIM-Watcher");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+    }
+
     public void setChangeCallback(Consumer<IntegrityChange> callback) {
         this.changeCallback = callback;
     }
 
-    /**
-     * Set callback for errors.
-     */
     public void setErrorCallback(Consumer<String> callback) {
         this.errorCallback = callback;
     }
 
-    /**
-     * Start watching a directory.
-     */
-    public void watchDirectory(Path dir) throws IOException {
-        if (!Files.isDirectory(dir)) {
+    public synchronized void watchDirectory(Path dir) throws IOException {
+        if (dir == null || !Files.isDirectory(dir)) {
             throw new IllegalArgumentException("Not a directory: " + dir);
         }
+        initResources();
         registerDirectory(dir);
         if (config.isFimRecursive()) {
             registerSubdirectories(dir);
@@ -72,39 +70,30 @@ public final class RealTimeWatcherService {
         }
     }
 
-    /**
-     * Stop watching all directories.
-     */
-    public void stop() {
+    public synchronized void stop() {
         running.set(false);
         for (WatchKey key : registeredKeys.keySet()) {
             key.cancel();
         }
         registeredKeys.clear();
-        executor.shutdown();
-        try {
-            if (!executor.awaitTermination(2, TimeUnit.SECONDS)) {
-                executor.shutdownNow();
-            }
-        } catch (InterruptedException e) {
+        lastEventTime.clear();
+
+        if (executor != null) {
             executor.shutdownNow();
-            Thread.currentThread().interrupt();
+            executor = null;
         }
-        try {
-            watchService.close();
-        } catch (IOException ignored) {}
+        if (watchService != null) {
+            try {
+                watchService.close();
+            } catch (IOException ignored) {}
+            watchService = null;
+        }
     }
 
-    /**
-     * Check if watcher is running.
-     */
     public boolean isRunning() {
         return running.get();
     }
 
-    /**
-     * Get watched directories.
-     */
     public Set<Path> getWatchedDirectories() {
         return new HashSet<>(registeredKeys.values());
     }
@@ -114,10 +103,13 @@ public final class RealTimeWatcherService {
     // ============================================================
 
     private void registerDirectory(Path dir) throws IOException {
+        if (registeredKeys.containsValue(dir)) {
+            return;
+        }
         WatchKey key = dir.register(watchService,
-            StandardWatchEventKinds.ENTRY_CREATE,
-            StandardWatchEventKinds.ENTRY_DELETE,
-            StandardWatchEventKinds.ENTRY_MODIFY);
+                StandardWatchEventKinds.ENTRY_CREATE,
+                StandardWatchEventKinds.ENTRY_DELETE,
+                StandardWatchEventKinds.ENTRY_MODIFY);
         registeredKeys.put(key, dir);
     }
 
@@ -135,8 +127,13 @@ public final class RealTimeWatcherService {
     }
 
     private boolean shouldExclude(Path file) {
+        if (file == null || file.getFileName() == null) return false;
+        List<String> patterns = config.getFimExcludePatterns();
+        if (patterns == null || patterns.isEmpty()) return false;
+
         String name = file.getFileName().toString();
-        for (String pattern : config.getFimExcludePatterns()) {
+        for (String pattern : patterns) {
+            if (pattern == null || pattern.isEmpty()) continue;
             String regex = pattern.replace(".", "\\.").replace("*", ".*").replace("?", ".");
             if (name.matches(regex)) return true;
         }
@@ -144,11 +141,15 @@ public final class RealTimeWatcherService {
     }
 
     private void startWatcherLoop() {
-        executor.submit(() -> {
+        final WatchService currentWs = this.watchService;
+        final ExecutorService currentExec = this.executor;
+        if (currentWs == null || currentExec == null) return;
+
+        currentExec.submit(() -> {
             while (running.get()) {
                 WatchKey key;
                 try {
-                    key = watchService.take();
+                    key = currentWs.take();
                 } catch (InterruptedException e) {
                     if (running.get()) {
                         notifyError("Watcher interrupted: " + e.getMessage());
@@ -174,24 +175,24 @@ public final class RealTimeWatcherService {
                     Path child = pathEvent.context();
                     Path fullPath = dir.resolve(child);
 
-                    // Debounce events
                     String eventKey = kind + ":" + fullPath.toString();
                     long now = System.currentTimeMillis();
                     Long lastTime = lastEventTime.get(eventKey);
                     if (lastTime != null && (now - lastTime) < debounceMs) {
-                        continue; // Skip duplicate within debounce window
+                        continue;
                     }
                     lastEventTime.put(eventKey, now);
 
-                    // Process event asynchronously
-                    executor.submit(() -> processEvent(kind, fullPath));
+                    if (!currentExec.isShutdown()) {
+                        currentExec.submit(() -> processEvent(kind, fullPath));
+                    }
                 }
 
                 boolean valid = key.reset();
                 if (!valid) {
                     registeredKeys.remove(key);
                     if (registeredKeys.isEmpty()) {
-                        break; // No more directories watched
+                        break;
                     }
                 }
             }
@@ -199,25 +200,44 @@ public final class RealTimeWatcherService {
     }
 
     private void processEvent(WatchEvent.Kind<?> kind, Path file) {
+        // Wait briefly so Windows/editor releases file lock after save
         try {
-            if (!Files.exists(file)) {
-                // DELETED
-                handleDelete(file);
-            } else if (Files.isDirectory(file)) {
-                // New directory created - register it if recursive
-                if (kind == StandardWatchEventKinds.ENTRY_CREATE && config.isFimRecursive()) {
-                    registerDirectory(file);
-                    registerSubdirectories(file);
+            Thread.sleep(150);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+
+        int maxRetries = 3;
+        for (int attempt = 1; attempt <= maxRetries; attempt++) {
+            try {
+                if (!Files.exists(file)) {
+                    handleDelete(file);
+                } else if (Files.isDirectory(file)) {
+                    if (kind == StandardWatchEventKinds.ENTRY_CREATE && config.isFimRecursive() && !shouldExclude(file)) {
+                        registerDirectory(file);
+                        registerSubdirectories(file);
+                    }
+                } else if (Files.isRegularFile(file)) {
+                    if (kind == StandardWatchEventKinds.ENTRY_CREATE) {
+                        handleCreate(file);
+                    } else if (kind == StandardWatchEventKinds.ENTRY_MODIFY) {
+                        handleModify(file);
+                    }
                 }
-            } else if (Files.isRegularFile(file)) {
-                if (kind == StandardWatchEventKinds.ENTRY_CREATE) {
-                    handleCreate(file);
-                } else if (kind == StandardWatchEventKinds.ENTRY_MODIFY) {
-                    handleModify(file);
+                return; // Success
+            } catch (IOException e) {
+                if (attempt == maxRetries) {
+                    notifyError("Error processing event for " + file + ": " + e.getMessage());
+                } else {
+                    try {
+                        Thread.sleep(150);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
                 }
             }
-        } catch (IOException e) {
-            notifyError("Error processing event for " + file + ": " + e.getMessage());
         }
     }
 
@@ -233,10 +253,10 @@ public final class RealTimeWatcherService {
         FileTime lastModified = Files.getLastModifiedTime(file);
 
         IntegrityChange change = new IntegrityChange.Builder(IntegrityChange.Type.CREATED, relativePath)
-            .currentHash(hash)
-            .currentSize(size)
-            .currentModified(lastModified.toInstant())
-            .build();
+                .currentHash(hash)
+                .currentSize(size)
+                .currentModified(lastModified.toInstant())
+                .build();
 
         notifyChange(change);
     }
@@ -252,13 +272,11 @@ public final class RealTimeWatcherService {
         long size = Files.size(file);
         FileTime lastModified = Files.getLastModifiedTime(file);
 
-        // We need baseline to compare — in real-time mode, we maintain in-memory baseline
-        // For now, report as MODIFIED
         IntegrityChange change = new IntegrityChange.Builder(IntegrityChange.Type.MODIFIED, relativePath)
-            .currentHash(newHash)
-            .currentSize(size)
-            .currentModified(lastModified.toInstant())
-            .build();
+                .currentHash(newHash)
+                .currentSize(size)
+                .currentModified(lastModified.toInstant())
+                .build();
 
         notifyChange(change);
     }
@@ -266,7 +284,7 @@ public final class RealTimeWatcherService {
     private void handleDelete(Path file) {
         String relativePath = getRelativePath(file);
         IntegrityChange change = new IntegrityChange.Builder(IntegrityChange.Type.DELETED, relativePath)
-            .build();
+                .build();
 
         notifyChange(change);
     }
@@ -274,10 +292,11 @@ public final class RealTimeWatcherService {
     private String getRelativePath(Path file) {
         Path targetDir = config.getLastTargetDir();
         try {
-            return targetDir.relativize(file.toAbsolutePath()).toString().replace('\\', '/');
-        } catch (Exception e) {
-            return file.getFileName().toString();
-        }
+            if (targetDir != null) {
+                return targetDir.relativize(file.toAbsolutePath()).toString().replace('\\', '/');
+            }
+        } catch (Exception ignored) {}
+        return file.getFileName() != null ? file.getFileName().toString() : file.toString();
     }
 
     private void notifyChange(IntegrityChange change) {

@@ -153,8 +153,8 @@ public final class WebServer {
         try {
             RealTimeWatcherService service = new RealTimeWatcherService(config, fimService);
             service.setChangeCallback(change -> {
+                System.out.println("[FIM Watcher] Detected: " + change.getType() + " -> " + change.getRelativePath());
                 fimEventQueue.offer(change);
-                // Keep queue bounded (max 1000 events)
                 while (fimEventQueue.size() > 1000) {
                     fimEventQueue.poll();
                 }
@@ -369,7 +369,7 @@ public final class WebServer {
 
             byte[] content = Files.readAllBytes(filePath);
             exchange.getResponseHeaders().set("Content-Type", mime);
-            exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
+            exchange.getResponseHeaders().set("Cache-Control", "no-cache, no-store, must-revalidate");
             exchange.sendResponseHeaders(200, content.length);
             try (OutputStream os = exchange.getResponseBody()) {
                 os.write(content);
@@ -854,11 +854,14 @@ public final class WebServer {
             while ((event = fimEventQueue.poll()) != null) {
                 events.add(event);
             }
-            
+
+            int watchedCount = watcherService != null ? watcherService.getWatchedDirectories().size() : 0;
+
             sendJson(exchange, 200, Map.of(
-                "events", events,
-                "monitoring", watcherStarted.get(),
-                "watchedDir", lastWatchedDir != null ? lastWatchedDir.toString() : ""
+                    "events", events,
+                    "monitoring", watcherStarted.get(),
+                    "watchedDir", lastWatchedDir != null ? lastWatchedDir.toString() : "",
+                    "watchedCount", watchedCount
             ));
         }
     }

@@ -228,7 +228,7 @@
     }
 
     // ============================================================
-    // HTTP POLLING (Replaces unsupported WebSocket)
+    // HTTP POLLING
     // ============================================================
 
     function initPolling() {
@@ -240,7 +240,7 @@
             } else if (state.currentView === 'fim' && state.watcherRunning) {
                 await pollFIMEvents();
             }
-        }, 5000);
+        }, 3000);
     }
 
     function updateWSStatus(status) {
@@ -320,7 +320,6 @@
         return res.json();
     }
 
-    // Try multiple candidate JSON endpoints cleanly without throwing HTML parse errors
     async function postFirstJson(endpoints, payload = null) {
         const options = {
             method: 'POST',
@@ -706,6 +705,7 @@
             if (dom.fimBaselineDir && !dom.fimBaselineDir.value) {
                 dom.fimBaselineDir.value = getDefaultBaselinePath(dom.fimTargetDir?.value || defaultDir);
             }
+            await pollFIMEvents();
             renderFIMEvents();
         } catch (e) {
             console.error('[FIM] Load error:', e);
@@ -783,10 +783,9 @@
 
         try {
             await postFirstJson([
-                '/api/fim/watch',
-                '/api/fim/start',
                 '/api/fim/monitor/start',
-                '/api/fim/watch/start'
+                '/api/fim/watch',
+                '/api/fim/start'
             ], {
                 targetDir,
                 directory: targetDir,
@@ -807,10 +806,9 @@
     async function stopWatch() {
         try {
             await postFirstJson([
-                '/api/fim/unwatch',
-                '/api/fim/stop',
                 '/api/fim/monitor/stop',
-                '/api/fim/watch/stop'
+                '/api/fim/unwatch',
+                '/api/fim/stop'
             ]);
         } catch (_) {}
 
@@ -823,29 +821,57 @@
 
     function updateWatcherUI(running, count) {
         const statusEl = document.getElementById('fim-status') || document.getElementById('watcher-status');
-        const countEl = document.getElementById('fim-watched-count') || document.getElementById('watched-dirs-count');
         if (statusEl) statusEl.textContent = running ? 'Running' : 'Stopped';
-        if (countEl) countEl.textContent = String(count);
+
+        const countEl = document.getElementById('fim-watched-dirs')
+            || document.getElementById('fim-watched-count')
+            || document.getElementById('fim-watched')
+            || document.getElementById('watched-dirs');
+
+        if (countEl) {
+            countEl.textContent = String(count);
+            return;
+        }
+
+        document.querySelectorAll('span, div, p, td, label, strong').forEach(el => {
+            if (el.children.length === 0 && el.textContent.trim().startsWith('Watched Directories')) {
+                const parent = el.parentElement;
+                if (parent) {
+                    parent.querySelectorAll('*').forEach(child => {
+                        if (child !== el && child.children.length === 0 && /^\d+$/.test(child.textContent.trim())) {
+                            child.textContent = String(count);
+                        }
+                    });
+                }
+            }
+        });
     }
 
     async function pollFIMEvents() {
-        for (const ep of ['/api/fim/events', '/api/fim/changes', '/api/fim/status']) {
-            try {
-                const data = await api(ep);
-                const incoming = data.events || data.changes || [];
-                if (Array.isArray(incoming) && incoming.length > 0) {
-                    state.fimEvents = [...incoming, ...state.fimEvents].slice(0, 500);
-                    renderFIMEvents();
-                }
-                break;
-            } catch (_) {}
-        }
+        try {
+            const data = await api('/api/fim/events');
+            const isRunning = Boolean(data.monitoring);
+            state.watcherRunning = isRunning;
+            if (dom.fimStartWatchBtn) dom.fimStartWatchBtn.disabled = isRunning;
+            if (dom.fimStopWatchBtn) dom.fimStopWatchBtn.disabled = !isRunning;
+            updateWatcherUI(isRunning, isRunning ? 1 : 0);
+
+            const incoming = data.events || data.changes || [];
+            if (Array.isArray(incoming) && incoming.length > 0) {
+                state.fimEvents = [...incoming, ...state.fimEvents].slice(0, 500);
+                renderFIMEvents();
+            }
+        } catch (_) {}
     }
 
     function extractFimFileName(e) {
-        const direct = e.file || e.filePath || e.path || e.fileName || e.name;
-        if (direct) return direct;
-        if (e.details && e.details.includes(':')) {
+        const candidates = [e.relativePath, e.file, e.filePath, e.path, e.fileName, e.name];
+        for (const c of candidates) {
+            if (typeof c === 'string' && c.trim()) {
+                return c.trim();
+            }
+        }
+        if (typeof e.details === 'string' && e.details.includes(':')) {
             return e.details.split(':').slice(1).join(':').trim();
         }
         return '';
@@ -994,7 +1020,7 @@
         if (!dom.ruleForm) return;
         const formData = new FormData(dom.ruleForm);
         const payload = {
-            id: state.editingRuleId,
+            id: state.editingRuleId || ('custom-' + Date.now()),
             name: formData.get('name'),
             pattern: formData.get('pattern'),
             severity: formData.get('severity') || 'MEDIUM',
@@ -1003,17 +1029,10 @@
         };
 
         try {
-            if (state.editingRuleId) {
-                await api(`/api/rules/${encodeURIComponent(state.editingRuleId)}`, {
-                    method: 'PUT',
-                    body: JSON.stringify(payload)
-                });
-            } else {
-                await api('/api/rules', {
-                    method: 'POST',
-                    body: JSON.stringify(payload)
-                });
-            }
+            await api('/api/rules', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
             closeModals();
             await loadRules();
             showToast('Rule saved successfully', 'success');
@@ -1041,8 +1060,7 @@
     }
 
     async function exportReport() {
-        const format = dom.exportFormat?.value || 'html';
-        const outputDir = dom.reportOutputDir?.value.trim() || 'reports';
+        const format = (dom.exportFormat?.value || 'html').toLowerCase();
 
         if (dom.exportBtn) {
             dom.exportBtn.disabled = true;
@@ -1050,12 +1068,30 @@
         }
 
         try {
-            const data = await postFirstJson([
-                '/api/export',
-                '/api/reports/export',
-                '/api/reports/generate'
-            ], { format, outputDir });
-            showToast(`Report exported: ${data.filePath || data.path || format.toUpperCase()}`, 'success');
+            const res = await fetch(`/api/export?format=${encodeURIComponent(format)}`, {
+                method: 'GET',
+                credentials: 'same-origin'
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ error: res.statusText }));
+                throw new Error(err.error || err.message || `HTTP ${res.status}`);
+            }
+
+            const blob = await res.blob();
+            const disposition = res.headers.get('Content-Disposition') || '';
+            const match = disposition.match(/filename="([^"]+)"/);
+            const fileName = match ? match[1] : `aegis-report.${format}`;
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+
+            showToast(`Report downloaded: ${fileName}`, 'success');
         } catch (e) {
             showToast('Export failed: ' + e.message, 'error');
         } finally {
