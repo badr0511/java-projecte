@@ -128,10 +128,15 @@ public final class RealTimeWatcherService {
 
     private boolean shouldExclude(Path file) {
         if (file == null || file.getFileName() == null) return false;
+
+        String name = file.getFileName().toString();
+        if (name.startsWith("Nouveau Document texte") || name.startsWith("New Text Document")) {
+            return true;
+        }
+
         List<String> patterns = config.getFimExcludePatterns();
         if (patterns == null || patterns.isEmpty()) return false;
 
-        String name = file.getFileName().toString();
         for (String pattern : patterns) {
             if (pattern == null || pattern.isEmpty()) continue;
             String regex = pattern.replace(".", "\\.").replace("*", ".*").replace("?", ".");
@@ -200,6 +205,10 @@ public final class RealTimeWatcherService {
     }
 
     private void processEvent(WatchEvent.Kind<?> kind, Path file) {
+        if (shouldExclude(file)) {
+            return;
+        }
+
         // Wait briefly so Windows/editor releases file lock after save
         try {
             Thread.sleep(150);
@@ -214,7 +223,7 @@ public final class RealTimeWatcherService {
                 if (!Files.exists(file)) {
                     handleDelete(file);
                 } else if (Files.isDirectory(file)) {
-                    if (kind == StandardWatchEventKinds.ENTRY_CREATE && config.isFimRecursive() && !shouldExclude(file)) {
+                    if (kind == StandardWatchEventKinds.ENTRY_CREATE && config.isFimRecursive()) {
                         registerDirectory(file);
                         registerSubdirectories(file);
                     }
@@ -240,7 +249,6 @@ public final class RealTimeWatcherService {
             }
         }
     }
-
     private void handleCreate(Path file) throws IOException {
         String relativePath = getRelativePath(file);
         String hash;

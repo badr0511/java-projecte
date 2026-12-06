@@ -1,0 +1,15 @@
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\Main.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\config\AppConfig.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\config\AppTheme.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\config\DefaultRegexRules.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\model\FileHashRecord.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\model\IntegrityChange.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\model\LogEntry.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\model\ScanReport.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\model\SeverityLevel.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\model\ThreatRule.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\service\FileIntegrityService.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\service\LogAnalyzerService.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\service\RealTimeWatcherService.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\service\ReportExportService.java
+C:\Users\pc\Documents\deepseek-harness\default-workspace\security-log-analyzer\src\com\security\analyzer\web\WebServer.java
