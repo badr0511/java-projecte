@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEGIS SOC Command Center</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <svg class="logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="32" height="32" rx="8" fill="#06B6D4"/>
+                    <path d="M8 16L14 22L24 10" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="logo-text">AEGIS SOC</span>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-view="dashboard">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span>Command Dashboard</span>
+                </button>
+                <button class="nav-item" data-view="logs">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                    <span>Log Analyzer</span>
+                </button>
+                <button class="nav-item" data-view="fim">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15V5a2 2 0 0 0-2-2H9"/>
+                        <path d="M21 15H9a2 2 0 0 1-2-2V5"/>
+                        <path d="M3 15V5a2 2 0 0 1 2-2h10"/>
+                        <path d="M3 15H9a2 2 0 0 0 2 2v10"/>
+                        <line x1="9" y1="15" x2="9" y2="21"/>
+                    </svg>
+                    <span>File Integrity</span>
+                </button>
+                <button class="nav-item" data-view="rules">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/>
+                        <line x1="12" y1="22" x2="12" y2="15.5"/>
+                        <polyline points="22 8.5 12 15.5 2 8.5"/>
+                    </svg>
+                    <span>Regex Rules Engine</span>
+                </button>
+                <button class="nav-item" data-view="reports">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                    <span>Reports & Export</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="status-dot online"></span>
+                    <span class="status-text">Server Connected</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main id="main-content" class="main-content">
+            <!-- Top Bar -->
+            <header class="top-bar">
+                <div class="top-bar-left">
+                    <button id="sidebar-toggle" class="icon-btn" aria-label="Toggle sidebar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="3" y1="12" x2="21" y2="12"/>
+                            <line x1="3" y1="6" x2="21" y2="6"/>
+                            <line x1="3" y1="18" x2="21" y2="18"/>
+                        </svg>
+                    </button>
+                    <h1 class="page-title" id="pageTitle">Command Dashboard</h1>
+                    <span class="page-subtitle" id="pageSubtitle">System overview and threat monitoring</span>
+                </div>
+                <div class="top-bar-right">
+                    <div class="system-status">
+                        <span class="status-badge" id="system-status">SECURE</span>
+                    </div>
+                    <div id="wsStatus" class="ws-status">
+                        <span class="ws-dot disconnected"></span>
+                        <span class="ws-text">Disconnected</span>
+                    </div>
+                    <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme">
+                        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="5"/>
+                            <line x1="12" y1="1" x2="12" y2="3"/>
+                            <line x1="12" y1="21" x2="12" y2="23"/>
+                            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                            <line x1="1" y1="12" x2="3" y2="12"/>
+                            <line x1="21" y1="12" x2="23" y2="12"/>
+                            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                        </svg>
+                        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- View Container -->
+            <section id="view-container" class="view-container">
+                <!-- Dashboard View -->
+                <div id="view-dashboard" data-view-id="dashboard" class="view active">
+                    <div class="grid grid-4">
+                        <!-- Stat Cards -->
+                        <article class="stat-card primary">
+                            <div class="stat-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <polyline points="14 2 14 8 20 8"/>
+                                    <line x1="16" y1="13" x2="8" y2="13"/>
+                                    <line x1="16" y1="17" x2="8" y2="17"/>
+                                    <polyline points="10 9 9 9 8 9"/>
+                                </svg>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-logs-scanned">0</span>
+                                <span class="stat-label">Logs Scanned</span>
+                            </div>
+                        </article>
+                        <article class="stat-card warning">
+                            <div class="stat-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                                    <line x1="12" y1="9" x2="12" y2="13"/>
+                                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                                </svg>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-threats-found">0</span>
+                                <span class="stat-label">Threats Found</span>
+                            </div>
+                        </article>
+                        <article class="stat-card success">
+                            <div class="stat-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="2" y="3" width="20" height="14" rx="2"/>
+                                    <path d="M8 21h8"/>
+                                    <path d="M12 17v4"/>
+                                </svg>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-fim-events">0</span>
+                                <span class="stat-label">FIM Events</span>
+                            </div>
+                        </article>
+                        <article class="stat-card info">
+                            <div class="stat-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <polyline points="12 6 12 12 16 14"/>
+                                </svg>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-uptime">0h 0m</span>
+                                <span class="stat-label">Uptime</span>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="grid grid-2">
+                        <!-- Threat Categories Chart -->
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Threats by Category</h2>
+                                <span class="card-subtitle">Last 24 hours</span>
+                            </header>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="chart-categories" width="400" height="250"></canvas>
+                                </div>
+                                <div class="chart-legend" id="legend-categories"></div>
+                            </div>
+                        </article>
+
+                        <!-- Threat Timeline Chart -->
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Threat Timeline</h2>
+                                <span class="card-subtitle">Last 24 hours</span>
+                            </header>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="chart-timeline" width="400" height="250"></canvas>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="grid grid-2">
+                        <!-- Recent Suspicious Entries -->
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Recent Suspicious Activity</h2>
+                                <button class="btn btn-secondary btn-sm" id="view-all-logs">View All</button>
+                            </header>
+                            <div class="card-body">
+                                <div class="table-wrapper">
+                                    <table id="recent-threats-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Time</th>
+                                                <th>Severity</th>
+                                                <th>Rule</th>
+                                                <th>Message</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- FIM Events -->
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>File Integrity Events</h2>
+                                <button class="btn btn-secondary btn-sm" id="view-all-fim">View All</button>
+                            </header>
+                            <div class="card-body">
+                                <div class="table-wrapper">
+                                    <table id="fim-events-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Time</th>
+                                                <th>Type</th>
+                                                <th>File</th>
+                                                <th>Severity</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- Log Analyzer View -->
+                <div id="view-logs" data-view-id="logs" class="view">
+                    <div class="grid grid-2">
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Log Analysis</h2>
+                            </header>
+                            <div class="card-body">
+                                <div class="form-group">
+                                    <label for="log-file-input">Select Log File</label>
+                                    <div class="input-group">
+                                        <input type="text" id="log-file-input" placeholder="Click to select log file..." readonly>
+                                        <button class="btn btn-primary" id="btn-browse-log">Browse</button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="log-min-severity">Minimum Severity</label>
+                                    <select id="log-min-severity">
+                                        <option value="INFO">Info</option>
+                                        <option value="LOW">Low</option>
+                                        <option value="MEDIUM" selected>Medium</option>
+                                        <option value="HIGH">High</option>
+                                        <option value="CRITICAL">Critical</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="log-max-lines">Max Lines to Analyze</label>
+                                    <input type="number" id="log-max-lines" value="10000" min="100" max="1000000" step="100">
+                                </div>
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" id="btn-analyze-logs">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="11" cy="11" r="8"/>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                        </svg>
+                                        Analyze
+                                    </button>
+                                    <button class="btn btn-secondary" id="btn-clear-logs" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="3 6 5 6 21 6"/>
+                                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                        </svg>
+                                        Clear
+                                    </button>
+                                    <button class="btn btn-info" id="btn-load-demo-logs">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M12 2v2m0 10v2m2-10v2m-2 10v2m7-7H9"/>
+                                        </svg>
+                                        Load Demo Logs
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Analysis Results</h2>
+                                <div class="results-summary" id="log-results-summary" style="display: none;">
+                                    <span class="badge" id="result-total">0</span> entries, 
+                                    <span class="badge critical" id="result-critical">0</span> critical,
+                                    <span class="badge high" id="result-high">0</span> high,
+                                    <span class="badge medium" id="result-medium">0</span> medium
+                                </div>
+                            </header>
+                            <div class="card-body">
+                                <div class="table-wrapper">
+                                    <table id="log-results-table">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>Time</th>
+                                                <th>Level</th>
+                                                <th>Severity</th>
+                                                <th>Rule</th>
+                                                <th>Message</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                                <div id="log-no-results" class="empty-state">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <circle cx="11" cy="11" r="8"/>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                    </svg>
+                                    <p>No analysis results yet. Select a log file and click Analyze.</p>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- File Integrity View -->
+                <div id="view-fim" data-view-id="fim" class="view">
+                    <div class="grid grid-2">
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Baseline Management</h2>
+                            </header>
+                            <div class="card-body">
+                                <div class="form-group">
+                                    <label for="fim-target-dir">Target Directory</label>
+                                    <div class="input-group">
+                                        <input type="text" id="fim-target-dir" placeholder="Click to select directory..." readonly value="C:\Users\pc\Downloads">
+                                        <button class="btn btn-primary" id="btn-browse-target" onclick="app.openDialog('folder')">Browse</button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="fim-baseline-file">Baseline File</label>
+                                    <div class="input-group">
+                                        <input type="text" id="fim-baseline-file" placeholder="Click to select baseline file..." readonly value="C:\Users\pc\Downloads\baseline.json">
+                                        <button class="btn btn-primary" id="btn-browse-baseline" onclick="app.openDialog('file')">Browse</button>
+                                    </div>
+                                </div>
+                                <div class="checkbox-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="fim-recursive" checked>
+                                        <span>Recursive scan</span>
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="fim-follow-symlinks">
+                                        <span>Follow symlinks</span>
+                                    </label>
+                                </div>
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" id="btn-create-baseline">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <line x1="16" y1="13" x2="8" y2="13"/>
+                                            <line x1="16" y1="17" x2="8" y2="17"/>
+                                            <polyline points="10 9 9 9 8 9"/>
+                                        </svg>
+                                        Create Baseline
+                                    </button>
+                                    <button class="btn btn-secondary" id="btn-scan-fim">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="11" cy="11" r="8"/>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                        </svg>
+                                        Scan & Compare
+                                    </button>
+                                </div>
+                                <div class="divider"></div>
+                                <h3>Real-time Monitoring</h3>
+                                <div class="form-actions">
+                                    <button class="btn btn-success" id="btn-start-watcher">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polygon points="5 3 19 12 5 21 5 3"/>
+                                        </svg>
+                                        Start Watching
+                                    </button>
+                                    <button class="btn btn-danger" id="btn-stop-watcher" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="6" y="4" width="4" height="16"/>
+                                            <rect x="14" y="4" width="4" height="16"/>
+                                        </svg>
+                                        Stop Watching
+                                    </button>
+                                </div>
+                                <div class="status-row">
+                                    <span class="status-label">Status:</span>
+                                    <span class="status-value" id="watcher-status">Stopped</span>
+                                </div>
+                                <div class="status-row">
+                                    <span class="status-label">Watched Directories:</span>
+                                    <span class="status-value" id="watcher-dirs">0</span>
+                                </div>
+                            </div>
+                        </article>
+
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Integrity Changes</h2>
+                                <div class="filter-group">
+                                    <select id="fim-filter-type">
+                                        <option value="">All Types</option>
+                                        <option value="CREATED">Created</option>
+                                        <option value="MODIFIED">Modified</option>
+                                        <option value="DELETED">Deleted</option>
+                                        <option value="PERMISSIONS_CHANGED">Permissions</option>
+                                        <option value="OWNER_CHANGED">Owner</option>
+                                        <option value="RENAMED">Renamed</option>
+                                        <option value="CONTENT_MISMATCH">Content Mismatch</option>
+                                    </select>
+                                    <select id="fim-filter-severity">
+                                        <option value="">All Severities</option>
+                                        <option value="CRITICAL">Critical</option>
+                                        <option value="HIGH">High</option>
+                                        <option value="MEDIUM">Medium</option>
+                                        <option value="LOW">Low</option>
+                                        <option value="INFO">Info</option>
+                                    </select>
+                                </div>
+                            </header>
+                            <div class="card-body">
+                                <div class="table-wrapper">
+                                    <table id="fim-changes-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Time</th>
+                                                <th>Type</th>
+                                                <th>Severity</th>
+                                                <th>File</th>
+                                                <th>Details</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                                <div id="fim-no-changes" class="empty-state">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <path d="M21 15V5a2 2 0 0 0-2-2H9"/>
+                                        <path d="M21 15H9a2 2 0 0 1-2-2V5"/>
+                                        <path d="M3 15V5a2 2 0 0 1 2-2h10"/>
+                                        <path d="M3 15H9a2 2 0 0 0 2 2v10"/>
+                                    </svg>
+                                    <p>No integrity changes detected. Create a baseline and scan, or start real-time monitoring.</p>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- Regex Rules Engine View -->
+                <div id="view-rules" data-view-id="rules" class="view">
+                    <article class="card">
+                        <header class="card-header">
+                            <h2>Regex Rules Engine</h2>
+                            <button class="btn btn-primary" id="btn-add-rule">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="12" y1="5" x2="12" y2="19"/>
+                                    <line x1="5" y1="12" x2="19" y2="12"/>
+                                </svg>
+                                Add Rule
+                            </button>
+                        </header>
+                        <div class="card-body">
+                            <div class="table-wrapper">
+                                <table id="rules-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Enabled</th>
+                                            <th>ID</th>
+                                            <th>Name</th>
+                                            <th>Category</th>
+                                            <th>Severity</th>
+                                            <th>Pattern</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- Rule Editor Modal -->
+                    <div id="rule-modal" class="modal hidden">
+                        <div class="modal-backdrop"></div>
+                        <div class="modal-content">
+                            <header class="modal-header">
+                                <h3 id="modal-title">Add Rule</h3>
+                                <button class="icon-btn" id="modal-close">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="18" y1="6" x2="6" y2="18"/>
+                                        <line x1="6" y1="6" x2="18" y2="18"/>
+                                    </svg>
+                                </button>
+                            </header>
+                            <form id="rule-form">
+                                <input type="hidden" id="rule-id">
+                                <div class="form-group">
+                                    <label for="rule-name">Rule Name</label>
+                                    <input type="text" id="rule-name" required placeholder="e.g., SQL Injection Attempt">
+                                </div>
+                                <div class="form-group">
+                                    <label for="rule-category">Category</label>
+                                    <select id="rule-category" required>
+                                        <option value="injection">Injection</option>
+                                        <option value="xss">Cross-Site Scripting</option>
+                                        <option value="auth">Authentication</option>
+                                        <option value="traversal">Path Traversal</option>
+                                        <option value="malware">Malware</option>
+                                        <option value="suspicious">Suspicious Activity</option>
+                                        <option value="data_leak">Data Leak</option>
+                                        <option value="brute_force">Brute Force</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="rule-severity">Severity</label>
+                                    <select id="rule-severity" required>
+                                        <option value="INFO">Info</option>
+                                        <option value="LOW">Low</option>
+                                        <option value="MEDIUM" selected>Medium</option>
+                                        <option value="HIGH">High</option>
+                                        <option value="CRITICAL">Critical</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="rule-pattern">Regex Pattern</label>
+                                    <textarea id="rule-pattern" required rows="3" placeholder="(?i)(union|select|insert|update|delete|drop|alter|create).*"></textarea>
+                                    <small class="form-hint">Java regex syntax. Use (?i) for case-insensitive.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="rule-description">Description</label>
+                                    <textarea id="rule-description" rows="2" placeholder="What this rule detects..."></textarea>
+                                </div>
+                                <div class="checkbox-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="rule-enabled" checked>
+                                        <span>Enabled</span>
+                                    </label>
+                                </div>
+                                <div class="form-actions modal-actions">
+                                    <button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
+                                    <button type="submit" class="btn btn-primary">Save Rule</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reports & Export View -->
+                <div id="view-reports" data-view-id="reports" class="view">
+                    <div class="grid grid-2">
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Generate Report</h2>
+                            </header>
+                            <div class="card-body">
+                                <div class="form-group">
+                                    <label for="report-format">Export Format</label>
+                                    <select id="report-format">
+                                        <option value="html">HTML (Recommended)</option>
+                                        <option value="json">JSON</option>
+                                        <option value="txt">Text</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="report-output-dir">Output Directory</label>
+                                    <div class="input-group">
+                                        <input type="text" id="report-output-dir" placeholder="Click to select directory..." readonly value="reports">
+                                        <button class="btn btn-primary" id="btn-browse-report-dir">Browse</button>
+                                    </div>
+                                </div>
+                                <div class="checkbox-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="report-include-logs" checked>
+                                        <span>Include log entries</span>
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="report-include-fim" checked>
+                                        <span>Include FIM changes</span>
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="report-include-metadata">
+                                        <span>Include metadata</span>
+                                    </label>
+                                </div>
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" id="btn-generate-report">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <line x1="16" y1="13" x2="8" y2="13"/>
+                                            <line x1="16" y1="17" x2="8" y2="17"/>
+                                            <polyline points="10 9 9 9 8 9"/>
+                                        </svg>
+                                        Generate Report
+                                    </button>
+                                </div>
+                                <div id="report-status" class="status-message hidden"></div>
+                            </div>
+                        </article>
+
+                        <article class="card">
+                            <header class="card-header">
+                                <h2>Recent Reports</h2>
+                            </header>
+                            <div class="card-body">
+                                <div class="table-wrapper">
+                                    <table id="reports-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Name</th>
+                                                <th>Format</th>
+                                                <th>Size</th>
+                                                <th>Generated</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                                <div id="reports-empty" class="empty-state">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                    </svg>
+                                    <p>No reports generated yet.</p>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

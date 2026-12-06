@@ -1,0 +1,23 @@
+2026-11-28 08:12:01 INFO [sshd] Session opened for user admin from 192.168.1.10
+2026-11-28 08:12:45 INFO [sshd] Failed password for root from 10.0.0.5 port 22 ssh2
+2026-11-28 08:13:02 WARN [sshd] Invalid user test from 10.0.0.5
+2026-11-28 08:13:15 INFO [sshd] Accepted publickey for admin from 192.168.1.10
+2026-11-28 09:01:33 ERROR [kernel] Out of memory: Kill process 1234 (java)
+2026-11-28 09:02:10 CRITICAL [kernel] Kernel panic - not syncing: Attempted to kill init!
+2026-11-28 10:15:00 INFO [sudo]    root : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/bin/bash
+2026-11-28 10:16:22 WARN [auth] Authentication failure for user guest from 172.16.0.99
+2026-11-28 10:16:45 WARN [auth] Account locked for user admin after multiple failed attempts
+2026-11-28 11:00:00 INFO [cron] Run part /etc/cron.hourly
+2026-11-28 11:05:10 ERROR [nginx] Connection refused by upstream server
+2026-11-28 11:05:15 ERROR [nginx] Failed to connect to backend 10.0.0.20:8080
+2026-11-28 12:00:00 INFO [backup] Daily backup completed successfully
+2026-11-28 14:30:00 WARN [firewall] Packet dropped from 45.33.22.11
+2026-11-28 14:35:00 INFO [firewall] Connection allowed from 192.168.1.0/24
+2026-11-28 15:45:00 CRITICAL [database] Database connection pool exhausted
+2026-11-28 16:00:00 INFO [system] System uptime: 15 days
+2026-11-29 02:00:00 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+2026-11-29 02:00:05 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+2026-11-29 02:00:10 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+2026-11-29 02:00:15 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+2026-11-29 02:00:20 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+2026-11-29 03:00:00 INFO [system] Scheduled reboot initiated

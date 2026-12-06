@@ -1,0 +1,34 @@
+================================================
+  RAPPORT D'ANALYSE DE SECURITE
+  Log Analyzer & File Integrity Checker
+  Genere le : 2026-11-29 18:59:47
+================================================
+
+--- ANALYSE DES JOURNAUX ---
+Total d'entrees analysees : 23
+Entrees suspectes detectees : 15
+
+ALERTES SUSPECTES :
+------------------------------------------------
+  [2026-11-28 08:12:45] INFO | sshd | 2026-11-28 08:12:45 INFO [sshd] Failed password for root from 10.0.0.5 port 22 ssh2
+  [2026-11-28 08:13:02] WARN | sshd | 2026-11-28 08:13:02 WARN [sshd] Invalid user test from 10.0.0.5
+  [2026-11-28 09:01:33] ERROR | kernel | 2026-11-28 09:01:33 ERROR [kernel] Out of memory: Kill process 1234 (java)
+  [2026-11-28 09:02:10] CRITICAL | kernel | 2026-11-28 09:02:10 CRITICAL [kernel] Kernel panic - not syncing: Attempted to kill init!
+  [2026-11-28 10:15:00] INFO | sudo | 2026-11-28 10:15:00 INFO [sudo]    root : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/bin/bash
+  [2026-11-28 10:16:22] WARN | auth | 2026-11-28 10:16:22 WARN [auth] Authentication failure for user guest from 172.16.0.99
+  [2026-11-28 10:16:45] WARN | auth | 2026-11-28 10:16:45 WARN [auth] Account locked for user admin after multiple failed attempts
+  [2026-11-28 11:05:10] ERROR | nginx | 2026-11-28 11:05:10 ERROR [nginx] Connection refused by upstream server
+  [2026-11-28 11:05:15] ERROR | nginx | 2026-11-28 11:05:15 ERROR [nginx] Failed to connect to backend 10.0.0.20:8080
+  [2026-11-28 15:45:00] CRITICAL | database | 2026-11-28 15:45:00 CRITICAL [database] Database connection pool exhausted
+  [2026-11-29 02:00:00] ERROR | ssh | 2026-11-29 02:00:00 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+  [2026-11-29 02:00:05] ERROR | ssh | 2026-11-29 02:00:05 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+  [2026-11-29 02:00:10] ERROR | ssh | 2026-11-29 02:00:10 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+  [2026-11-29 02:00:15] ERROR | ssh | 2026-11-29 02:00:15 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+  [2026-11-29 02:00:20] ERROR | ssh | 2026-11-29 02:00:20 ERROR [ssh] Failed password for invalid user oracle from 203.0.113.5 port 22 ssh2
+
+--- VERIFICATION D'INTEGRITE DES FICHIERS ---
+Aucun changement detecte. L'integrite est preservee.
+
+================================================
+  Fin du rapport
+================================================
