@@ -1,0 +1,46 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    CYBERSECURITY LOG ANALYSIS & FIM REPORT                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+SCAN INFORMATION
+──────────────────────────────────────────────────────────────────────────────
+  Scan ID      : c6a93a92-7ef3-475a-9eb4-0b8ece7ce7f0
+  Start Time   : 2026-12-07 11:23:19
+  End Time     : 2026-12-07 11:23:20
+  Duration     : 777ms
+  Overall Risk : Medium Risk
+
+SCAN PARAMETERS
+──────────────────────────────────────────────────────────────────────────────
+  Log File       : C:\Users\pc\Downloads\NIDAM\DATA1.csv
+  Min Severity   : Low Risk
+  Recursive Scan : No
+
+LOG ANALYSIS SUMMARY
+──────────────────────────────────────────────────────────────────────────────
+  Total Lines Analyzed : 10001
+  Suspicious Lines     : 1 (0,01%)
+  Critical Threats     : 0
+  High Threats         : 0
+  Medium Threats       : 1
+  Low Threats          : 0
+  Info Threats         : 0
+
+  Threats by Category:
+    Authentication: 1
+
+  Top Threat Rules:
+    Failed Login Attempt: 1
+
+SUSPICIOUS LOG ENTRIES
+═══════════════════════════════════════════════════════════════════════════════
+
+[Medium] Line 1 | Line 1
+  Source: K | Level: INFO
+  Message: ﻿UDI,Product ID,Type,Air temperature ,Process temperature [K],Rotational speed [rpm],Torque [Nm],Tool wear [min],Machine failure,TWF,HDF,PWF,OSF,RNF
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+═══════════════════════════════════════════════════════════════════════════════
+End of Report
+═══════════════════════════════════════════════════════════════════════════════

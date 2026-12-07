@@ -461,7 +461,7 @@
             ctx.fillStyle = sev === 'critical' ? '#dc2626' :
                 sev === 'high' ? '#f59e0b' :
                     sev === 'medium' ? '#10b981' : '#06b6d4';
-            ctx.fillRect(x - barWidth / 4, y, barWidth / 2, h);
+            const w = Math.min(54, barWidth * 0.5); ctx.fillRect(x - w / 2, y, w, h);
 
             ctx.fillStyle = '#f3f4f6';
             ctx.font = '10px system-ui';
@@ -514,7 +514,7 @@
     }
 
     function renderRecentScans(scans) {
-        const container = document.getElementById('recentScans') || document.getElementById('recent-suspicious-body');
+        const container = document.getElementById('recentScans') || document.getElementById('recent-suspicious-body') || document.querySelector('#recent-threats-table tbody');
         if (!container) return;
         if (!scans || !scans.length) {
             if (container.tagName === 'TBODY') {
@@ -545,7 +545,7 @@
     }
 
     function renderDashboardFIMEvents(events) {
-        const tbody = document.getElementById('dashboard-fim-body');
+        const tbody = document.getElementById('dashboard-fim-body') || document.querySelector('#fim-events-table tbody');
         if (!tbody) return;
         if (!events || !events.length) {
             tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No FIM events yet</td></tr>';
@@ -684,6 +684,7 @@
             <tr>
                 <td>${i + 1}</td>
                 <td>${escapeHtml(t.timestamp || '')}</td>
+                <td><span class="badge info">${escapeHtml(t.level || 'INFO')}</span></td>
                 <td><span class="badge ${(t.severity || 'LOW').toLowerCase()}">${escapeHtml(t.severity || 'LOW')}</span></td>
                 <td>${escapeHtml(t.rule || t.ruleName || 'N/A')}</td>
                 <td>${escapeHtml(t.message ? t.message.substring(0, 120) + (t.message.length > 120 ? '...' : '') : '')}</td>
@@ -1132,7 +1133,7 @@
 
     function formatTime(ts) {
         if (!ts) return new Date().toLocaleTimeString();
-        if (typeof ts === 'number') return new Date(ts).toLocaleTimeString();
+        if (typeof ts === 'number') return new Date(ts).toLocaleTimeString(); const d = new Date(ts); if (!isNaN(d.getTime()) && String(ts).includes('T')) return d.toLocaleTimeString();
         return String(ts);
     }
 

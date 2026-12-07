@@ -1,0 +1,70 @@
+{
+  "scanId": "c6a93a92-7ef3-475a-9eb4-0b8ece7ce7f0",
+  "startTime": "2026-12-07T11:23:19.835658200Z",
+  "endTime": "2026-12-07T11:23:20.613495200Z",
+  "durationMs": 777,
+  "overallRisk": "MEDIUM",
+  "totalFindings": 1,
+  "criticalCount": 0,
+  "highCount": 0,
+  "parameters": {
+    "logFilePath": "C:\\Users\\pc\\Downloads\\NIDAM\\DATA1.csv",
+    "minSeverity": "LOW",
+    "recursiveScan": false,
+  },
+  "logAnalysis": {
+    "totalLinesAnalyzed": 10001,
+    "suspiciousLinesCount": 1,
+    "threatPercentage": 0,01,
+    "criticalThreats": 0,
+    "highThreats": 0,
+    "mediumThreats": 1,
+    "lowThreats": 0,
+    "infoThreats": 0,
+    "threatsByCategory": {"Authentication":1},
+    "threatsByRule": {"Failed Login Attempt":1},
+    "entriesByLevel": {"INFO":10001},
+    "uniqueIPs": []
+  },
+  "integrityAnalysis": {
+    "totalFilesInBaseline": 0,
+    "totalFilesScanned": 0,
+    "changesDetected": 0,
+    "changePercentage": 0,00,
+    "createdCount": 0,
+    "modifiedCount": 0,
+    "deletedCount": 0,
+    "permissionsChangedCount": 0,
+    "ownerChangedCount": 0,
+    "contentMismatchCount": 0,
+    "changesByType": {},
+    "changesBySeverity": {}
+  },
+  "suspiciousEntries": [
+    {
+      "lineNumber": 1,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T11:23:19.848379900Z",
+      "level": "INFO",
+      "severity": "MEDIUM",
+      "source": "K",
+      "message": "﻿UDI,Product ID,Type,Air temperature ,Process temperature [K],Rotational speed [rpm],Torque [Nm],Tool wear [min],Machine failure,TWF,HDF,PWF,OSF,RNF",
+      "loggerName": "",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": [],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    }
+  ],
+  "integrityChanges": [
+  ]
+}

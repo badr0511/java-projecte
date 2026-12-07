@@ -382,6 +382,8 @@ public final class WebServer {
     // ============================================================
 
     // --- Dashboard Handler ---
+    private final java.util.List<IntegrityChange> fimEventHistory = new java.util.ArrayList<>();
+
     private class DashboardHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
@@ -391,31 +393,32 @@ public final class WebServer {
             }
 
             Map<String, Object> dashboard = new LinkedHashMap<>();
-            
-            // System status
             dashboard.put("serverStatus", "online");
             dashboard.put("serverUptime", java.time.Duration.ofMillis(System.currentTimeMillis() - startTime).toString());
             dashboard.put("fimMonitoring", watcherStarted.get());
             dashboard.put("watchedDirectories", watcherService != null ? watcherService.getWatchedDirectories().size() : 0);
-            
-            // Connection status for top-right badge - sync with /api/dashboard
-            boolean connected = true; // Server is running if we're handling this request
-            dashboard.put("connected", connected);
-            
-            // Uptime in milliseconds for frontend formatting
+            dashboard.put("connected", true);
             dashboard.put("uptimeMs", System.currentTimeMillis() - startTime);
-            
-            // Configuration
             dashboard.put("minSeverity", config.getMinSeverity().name());
             dashboard.put("enabledRules", config.getEnabledRules().size());
             dashboard.put("totalRules", DefaultRegexRules.getRuleIds().size());
-            
-            // FIM stats
-            dashboard.put("fimEventsQueued", fimEventQueue.size());
+
+            java.util.List<IntegrityChange> allFimEvents = new java.util.ArrayList<>();
+            synchronized (fimEventQueue) {
+                allFimEvents.addAll(fimEventHistory);
+                allFimEvents.addAll(fimEventQueue);
+            }
+            dashboard.put("fimEventsQueued", allFimEvents.size());
             dashboard.put("lastTargetDir", config.getLastTargetDir() != null ? config.getLastTargetDir().toString() : "");
             dashboard.put("lastBaselineDir", config.getLastBaselineDir() != null ? config.getLastBaselineDir().toString() : "");
 
-            // Log analysis stats
+            java.util.List<IntegrityChange> recentFimEvents = new java.util.ArrayList<>(allFimEvents);
+            java.util.Collections.reverse(recentFimEvents);
+            if (recentFimEvents.size() > 10) {
+                recentFimEvents = recentFimEvents.subList(0, 10);
+            }
+            dashboard.put("recentFimEvents", recentFimEvents);
+
             int logsScanned = 0;
             int threatsFound = 0;
             if (lastScanReport != null) {
@@ -426,8 +429,7 @@ public final class WebServer {
             dashboard.put("logsScanned", logsScanned);
             dashboard.put("threatsFound", threatsFound);
 
-            // Chart data - threats by category (empty if no scans)
-            List<Map<String, Object>> threatsByCategory = new ArrayList<>();
+            java.util.List<Map<String, Object>> threatsByCategory = new ArrayList<>();
             if (lastScanReport != null) {
                 ScanReport report = lastScanReport;
                 Map<String, Integer> categoryCounts = new HashMap<>();
@@ -447,19 +449,17 @@ public final class WebServer {
             }
             dashboard.put("threatsByCategory", threatsByCategory);
 
-            // Chart data - threats by hour (last 24h)
-            List<Map<String, Object>> threatsByHour = new ArrayList<>();
+            java.util.List<Map<String, Object>> threatsByHour = new ArrayList<>();
             if (lastScanReport != null) {
                 ScanReport report = lastScanReport;
                 Map<Integer, Integer> hourCounts = new HashMap<>();
                 for (int i = 0; i < 24; i++) hourCounts.put(i, 0);
 
-                for (LogEntry entry : report.getAllLogEntries()) {
-                    Instant ts = entry.getParsedTimestamp();
-                    if (ts != null) {
-                        int hour = ts.atZone(java.time.ZoneId.systemDefault()).getHour();
-                        hourCounts.merge(hour, 1, Integer::sum);
-                    }
+                Instant fallbackTime = report.getEndTime() != null ? report.getEndTime() : Instant.now();
+                for (LogEntry entry : report.getSuspiciousEntries()) {
+                    Instant ts = entry.getParsedTimestamp() != null ? entry.getParsedTimestamp() : fallbackTime;
+                    int hour = ts.atZone(java.time.ZoneId.systemDefault()).getHour();
+                    hourCounts.merge(hour, 1, Integer::sum);
                 }
                 for (int i = 0; i < 24; i++) {
                     Map<String, Object> item = new LinkedHashMap<>();
@@ -470,8 +470,34 @@ public final class WebServer {
             }
             dashboard.put("threatsByHour", threatsByHour);
 
-            // Recent scans (from metadata)
             java.util.List<java.util.Map<String, Object>> recentScans = new java.util.ArrayList<>();
+            if (lastScanReport != null) {
+                for (LogEntry entry : lastScanReport.getSuspiciousEntries()) {
+                    if (recentScans.size() >= 10) break;
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    String tsStr = entry.getTimestamp() != null ? entry.getTimestamp() : "";
+                    item.put("timestamp", tsStr);
+                    item.put("time", tsStr);
+                    String threatSev = entry.getSeverity() != null ? entry.getSeverity().name() : "MEDIUM";
+                    if (!entry.getThreatMatches().isEmpty()) {
+                        int bestRank = 99;
+                        for (LogEntry.ThreatMatch m : entry.getThreatMatches()) {
+                            if (m.getRule() != null && m.getRule().getSeverity() != null) {
+                                String sName = m.getRule().getSeverity().name();
+                                int rank = "CRITICAL".equals(sName) ? 0 : "HIGH".equals(sName) ? 1 : "MEDIUM".equals(sName) ? 2 : "LOW".equals(sName) ? 3 : 4;
+                                if (rank < bestRank) { bestRank = rank; threatSev = sName; }
+                            }
+                        }
+                    }                    item.put("severity", threatSev);
+                    String ruleName = !entry.getThreatMatches().isEmpty()
+                            ? entry.getThreatMatches().get(0).getRule().getName()
+                            : "Unknown";
+                    item.put("rule", ruleName);
+                    item.put("ruleName", ruleName);
+                    item.put("message", entry.getMessage() != null ? entry.getMessage() : "");
+                    recentScans.add(item);
+                }
+            }
             dashboard.put("recentScans", recentScans);
 
             sendJson(exchange, 200, dashboard);
@@ -556,7 +582,17 @@ public final class WebServer {
                 alert.put("lineNumber", entry.getLineNumber());
                 alert.put("timestamp", entry.getTimestamp());
                 alert.put("level", entry.getLevel());
-                alert.put("severity", entry.getSeverity() != null ? entry.getSeverity().name() : "UNKNOWN");
+                String threatSev = entry.getSeverity() != null ? entry.getSeverity().name() : "MEDIUM";
+                    if (!entry.getThreatMatches().isEmpty()) {
+                        int bestRank = 99;
+                        for (LogEntry.ThreatMatch m : entry.getThreatMatches()) {
+                            if (m.getRule() != null && m.getRule().getSeverity() != null) {
+                                String sName = m.getRule().getSeverity().name();
+                                int rank = "CRITICAL".equals(sName) ? 0 : "HIGH".equals(sName) ? 1 : "MEDIUM".equals(sName) ? 2 : "LOW".equals(sName) ? 3 : 4;
+                                if (rank < bestRank) { bestRank = rank; threatSev = sName; }
+                            }
+                        }
+                    }                alert.put("severity", threatSev);
                 
                 // Get rule name from threat matches
                 String ruleName = "Unknown";
@@ -850,9 +886,15 @@ public final class WebServer {
             }
 
             java.util.List<IntegrityChange> events = new java.util.ArrayList<>();
-            IntegrityChange event;
-            while ((event = fimEventQueue.poll()) != null) {
-                events.add(event);
+            synchronized (fimEventQueue) {
+                IntegrityChange event;
+                while ((event = fimEventQueue.poll()) != null) {
+                    events.add(event);
+                    fimEventHistory.add(event);
+                    if (fimEventHistory.size() > 100) {
+                        fimEventHistory.remove(0);
+                    }
+                }
             }
 
             int watchedCount = watcherService != null ? watcherService.getWatchedDirectories().size() : 0;
@@ -980,28 +1022,27 @@ public final class WebServer {
 
             Map<String, String> params = parseQuery(exchange.getRequestURI().getQuery());
             String format = params.getOrDefault("format", "html");
-            
+
             if (!ReportExportService.getAvailableFormats().contains(format.toLowerCase())) {
                 sendError(exchange, 400, "Unsupported format: " + format);
                 return;
             }
 
-            // For demo, create a sample report (in real app, you'd fetch the last scan report)
-            ScanReport report = createSampleReport();
-            
             try {
+                ScanReport report = (WebServer.this.lastScanReport != null)
+                        ? WebServer.this.lastScanReport
+                        : WebServer.this.generateDemoReport();
+
                 Path outputDir = config.getExportDirectory();
                 if (outputDir == null) outputDir = Paths.get("reports");
                 Files.createDirectories(outputDir);
-                
+
                 Path outputFile = exportService.exportReport(report, format, outputDir);
-                
-                // Set headers to trigger browser download
+
                 String fileName = outputFile.getFileName().toString();
                 exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
                 exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
-                
-                // Read and send the file content
+
                 byte[] fileBytes = Files.readAllBytes(outputFile);
                 exchange.sendResponseHeaders(200, fileBytes.length);
                 try (OutputStream os = exchange.getResponseBody()) {
@@ -1010,15 +1051,6 @@ public final class WebServer {
             } catch (Exception e) {
                 sendError(exchange, 500, "Export failed: " + e.getMessage());
             }
-        }
-        
-        private ScanReport createSampleReport() {
-            // Create a minimal sample report for export demo
-            return new ScanReport.Builder()
-                .scanId("export-" + Instant.now().toEpochMilli())
-                .startTime(Instant.now().minusSeconds(10))
-                .endTime(Instant.now())
-                .build();
         }
     }
 
@@ -1152,7 +1184,17 @@ public final class WebServer {
                     alert.put("lineNumber", entry.getLineNumber());
                     alert.put("timestamp", entry.getTimestamp());
                     alert.put("level", entry.getLevel());
-                    alert.put("severity", entry.getSeverity() != null ? entry.getSeverity().name() : "UNKNOWN");
+                    String threatSev = entry.getSeverity() != null ? entry.getSeverity().name() : "MEDIUM";
+                    if (!entry.getThreatMatches().isEmpty()) {
+                        int bestRank = 99;
+                        for (LogEntry.ThreatMatch m : entry.getThreatMatches()) {
+                            if (m.getRule() != null && m.getRule().getSeverity() != null) {
+                                String sName = m.getRule().getSeverity().name();
+                                int rank = "CRITICAL".equals(sName) ? 0 : "HIGH".equals(sName) ? 1 : "MEDIUM".equals(sName) ? 2 : "LOW".equals(sName) ? 3 : 4;
+                                if (rank < bestRank) { bestRank = rank; threatSev = sName; }
+                            }
+                        }
+                    }                alert.put("severity", threatSev);
                     
                     // Get rule name from threat matches
                     String ruleName = "Unknown";
