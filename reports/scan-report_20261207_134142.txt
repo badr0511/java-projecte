@@ -1,0 +1,175 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    CYBERSECURITY LOG ANALYSIS & FIM REPORT                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+SCAN INFORMATION
+──────────────────────────────────────────────────────────────────────────────
+  Scan ID      : 78e10900-4e02-4f6a-86c8-14ca978129f9
+  Start Time   : 2026-12-07 13:41:42
+  End Time     : 2026-12-07 13:41:42
+  Duration     : 96ms
+  Overall Risk : Critical Risk
+
+SCAN PARAMETERS
+──────────────────────────────────────────────────────────────────────────────
+  Log File       : C:\Users\pc\Downloads\apache_error_attack.log
+  Min Severity   : Low Risk
+  Recursive Scan : No
+
+LOG ANALYSIS SUMMARY
+──────────────────────────────────────────────────────────────────────────────
+  Total Lines Analyzed : 43
+  Suspicious Lines     : 17 (39,53%)
+  Critical Threats     : 1
+  High Threats         : 16
+  Medium Threats       : 0
+  Low Threats          : 0
+  Info Threats         : 0
+
+  Threats by Category:
+    Web Attack: 3
+    Authentication: 15
+    Network Intrusion: 6
+    System Error: 1
+
+  Top Threat Rules:
+    SQL Injection Attempt: 2
+    Failed Login Attempt: 15
+    Suspicious IP Activity: 6
+    Path Traversal Attempt: 1
+    Critical System Error: 1
+
+  Suspicious IPs: 198.51.100.23, 203.0.113.77, 203.0.113.50
+
+SUSPICIOUS LOG ENTRIES
+═══════════════════════════════════════════════════════════════════════════════
+
+[High] Line 1 | Line 1
+  Source: application | Level: NOTICE
+  Message: [Tue Oct 27 02:14:03.112233 2026] [mpm_event:notice] [pid 812:tid 140245006116736] AH00489: Apache/2.4.58 (Ubuntu) configured -- resuming normal operations
+  Threat Matches:
+    - SQL Injection Attempt (Web Attack) [High Risk]
+
+[High] Line 3 | Line 3
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:41:10.204511 2026] [authz_core:error] [pid 1931:tid 140244913862208] [client 198.51.100.23:50412] AH01630: client denied by server configuration: /var/www/html/.env
+  IPs: 198.51.100.23
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+    - Suspicious IP Activity (Network Intrusion) [Medium Risk]
+
+[High] Line 4 | Line 4
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:41:10.388102 2026] [authz_core:error] [pid 1931:tid 140244905469504] [client 198.51.100.23:50414] AH01630: client denied by server configuration: /var/www/html/.env.production
+  IPs: 198.51.100.23
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+    - Suspicious IP Activity (Network Intrusion) [Medium Risk]
+
+[High] Line 5 | Line 5
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:41:10.571930 2026] [authz_core:error] [pid 1931:tid 140244897076800] [client 198.51.100.23:50418] AH01630: client denied by server configuration: /var/www/html/.git/config
+  IPs: 198.51.100.23
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+    - Suspicious IP Activity (Network Intrusion) [Medium Risk]
+
+[High] Line 6 | Line 6
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:41:10.760455 2026] [authz_core:error] [pid 1931:tid 140244888684096] [client 198.51.100.23:50420] AH01630: client denied by server configuration: /var/www/html/.aws/credentials
+  IPs: 198.51.100.23
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+    - Suspicious IP Activity (Network Intrusion) [Medium Risk]
+
+[High] Line 12 | Line 12
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:41:12.020466 2026] [core:error] [pid 1933:tid 140244838327872] [client 198.51.100.23:50444] AH00126: Invalid URI in request '/../../../../etc/passwd' 'GET /../../../../etc/passwd HTTP/1.1'
+  IPs: 198.51.100.23
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+    - Suspicious IP Activity (Network Intrusion) [Medium Risk]
+    - Path Traversal Attempt (Web Attack) [High Risk]
+
+[High] Line 13 | Line 13
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:41:12.205118 2026] [authz_core:error] [pid 1933:tid 140244829935168] [client 198.51.100.23:50448] AH01630: client denied by server configuration: /var/www/html/server-status
+  IPs: 198.51.100.23
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+    - Suspicious IP Activity (Network Intrusion) [Medium Risk]
+
+[Critical] Line 14 | Line 14
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 03:52:40.617340 2026] [php:error] [pid 1934:tid 140244821542464] [client 203.0.113.77:41022] PHP Fatal error:  Uncaught mysqli_sql_exception: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''1'' OR 1=1-- -' at line 1 in /var/www/html/search.php:42
+  IPs: 203.0.113.77
+  Threat Matches:
+    - Critical System Error (System Error) [Critical Risk]
+    - SQL Injection Attempt (Web Attack) [High Risk]
+
+[High] Line 19 | Line 19
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:11.104203 2026] [auth_basic:error] [pid 1935:tid 140244813149760] [client 203.0.113.50:61002] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 20 | Line 20
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:11.951640 2026] [auth_basic:error] [pid 1935:tid 140244804757056] [client 203.0.113.50:61004] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 21 | Line 21
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:12.802775 2026] [auth_basic:error] [pid 1935:tid 140244796364352] [client 203.0.113.50:61008] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 22 | Line 22
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:13.643310 2026] [auth_basic:error] [pid 1935:tid 140244787971648] [client 203.0.113.50:61010] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 23 | Line 23
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:14.497652 2026] [auth_basic:error] [pid 1935:tid 140244779578944] [client 203.0.113.50:61014] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 24 | Line 24
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:15.338021 2026] [auth_basic:error] [pid 1935:tid 140244771186240] [client 203.0.113.50:61016] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 25 | Line 25
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:16.180933 2026] [auth_basic:error] [pid 1936:tid 140244762793536] [client 203.0.113.50:61020] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 26 | Line 26
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:17.025548 2026] [auth_basic:error] [pid 1936:tid 140244754400832] [client 203.0.113.50:61022] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+[High] Line 43 | Line 43
+  Source: application | Level: ERROR
+  Message: [Tue Oct 27 04:02:31.377451 2026] [auth_basic:error] [pid 1939:tid 140244611724864] [client 203.0.113.50:61074] AH01617: user admin: authentication failure for "/admin/": Password Mismatch
+  IPs: 203.0.113.50
+  Threat Matches:
+    - Failed Login Attempt (Authentication) [Medium Risk]
+
+═══════════════════════════════════════════════════════════════════════════════
+End of Report
+═══════════════════════════════════════════════════════════════════════════════

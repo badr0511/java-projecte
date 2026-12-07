@@ -765,8 +765,9 @@
                 body: JSON.stringify({ targetDir, baselineFile })
             });
             const changes = data.changes || data.events || [];
-            state.fimEvents = changes.slice(0, 500);
+            if (changes.length > 0) { const seen = new Set(state.fimEvents.map(e => (e.type||e.changeType)+'|'+(e.relativePath||e.filePath||e.file)+'|'+(e.timestamp||''))); const fresh = changes.filter(x => !seen.has((x.type||x.changeType)+'|'+(x.relativePath||x.filePath||x.file)+'|'+(x.timestamp||''))); state.fimEvents = [...fresh, ...state.fimEvents].slice(0, 500); }
             renderFIMEvents();
+            await pollFIMEvents();
             await loadDashboard();
             const s = data.summary || {};
             showToast(`Scan completed: ${s.added || 0} added, ${s.modified || 0} modified, ${s.deleted || 0} deleted`, 'success');
@@ -811,6 +812,7 @@
                 '/api/fim/unwatch',
                 '/api/fim/stop'
             ]);
+            await pollFIMEvents();
         } catch (_) {}
 
         state.watcherRunning = false;

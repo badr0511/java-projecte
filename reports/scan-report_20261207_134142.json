@@ -1,0 +1,494 @@
+{
+  "scanId": "78e10900-4e02-4f6a-86c8-14ca978129f9",
+  "startTime": "2026-12-07T13:41:42.849271300Z",
+  "endTime": "2026-12-07T13:41:42.945854Z",
+  "durationMs": 96,
+  "overallRisk": "CRITICAL",
+  "totalFindings": 17,
+  "criticalCount": 1,
+  "highCount": 16,
+  "parameters": {
+    "logFilePath": "C:\\Users\\pc\\Downloads\\apache_error_attack.log",
+    "minSeverity": "LOW",
+    "recursiveScan": false,
+  },
+  "logAnalysis": {
+    "totalLinesAnalyzed": 43,
+    "suspiciousLinesCount": 17,
+    "threatPercentage": 39,53,
+    "criticalThreats": 1,
+    "highThreats": 16,
+    "mediumThreats": 0,
+    "lowThreats": 0,
+    "infoThreats": 0,
+    "threatsByCategory": {"Web Attack":3,"Authentication":15,"Network Intrusion":6,"System Error":1},
+    "threatsByRule": {"SQL Injection Attempt":2,"Failed Login Attempt":15,"Suspicious IP Activity":6,"Path Traversal Attempt":1,"Critical System Error":1},
+    "entriesByLevel": {"NOTICE":2,"ERROR":37,"TRACE":1,"INFO":3},
+    "uniqueIPs": ["198.51.100.23","203.0.113.77","203.0.113.50"]
+  },
+  "integrityAnalysis": {
+    "totalFilesInBaseline": 0,
+    "totalFilesScanned": 0,
+    "changesDetected": 0,
+    "changePercentage": 0,00,
+    "createdCount": 0,
+    "modifiedCount": 0,
+    "deletedCount": 0,
+    "permissionsChangedCount": 0,
+    "ownerChangedCount": 0,
+    "contentMismatchCount": 0,
+    "changesByType": {},
+    "changesBySeverity": {}
+  },
+  "suspiciousEntries": [
+    {
+      "lineNumber": 1,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.869947200Z",
+      "level": "NOTICE",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 02:14:03.112233 2026] [mpm_event:notice] [pid 812:tid 140245006116736] AH00489: Apache/2.4.58 (Ubuntu) configured -- resuming normal operations",
+      "loggerName": "Tue Oct 27 02:14:03.112233 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": [],
+      "threatMatches": [
+        {
+          "ruleId": "sql-injection",
+          "ruleName": "SQL Injection Attempt",
+          "category": "WEB_ATTACK",
+          "severity": "HIGH",
+          "matchedText": "-- "
+        }
+      ]
+    },
+    {
+      "lineNumber": 3,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.895184600Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 03:41:10.204511 2026] [authz_core:error] [pid 1931:tid 140244913862208] [client 198.51.100.23:50412] AH01630: client denied by server configuration: /var/www/html/.env",
+      "loggerName": "Tue Oct 27 03:41:10.204511 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["198.51.100.23"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "denied"
+        },
+        {
+          "ruleId": "suspicious-ip",
+          "ruleName": "Suspicious IP Activity",
+          "category": "NETWORK_INTRUSION",
+          "severity": "MEDIUM",
+          "matchedText": "198.51.100.23:50412] AH01630: client denied"
+        }
+      ]
+    },
+    {
+      "lineNumber": 4,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.901169Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 03:41:10.388102 2026] [authz_core:error] [pid 1931:tid 140244905469504] [client 198.51.100.23:50414] AH01630: client denied by server configuration: /var/www/html/.env.production",
+      "loggerName": "Tue Oct 27 03:41:10.388102 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["198.51.100.23"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "denied"
+        },
+        {
+          "ruleId": "suspicious-ip",
+          "ruleName": "Suspicious IP Activity",
+          "category": "NETWORK_INTRUSION",
+          "severity": "MEDIUM",
+          "matchedText": "198.51.100.23:50414] AH01630: client denied"
+        }
+      ]
+    },
+    {
+      "lineNumber": 5,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.905161500Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 03:41:10.571930 2026] [authz_core:error] [pid 1931:tid 140244897076800] [client 198.51.100.23:50418] AH01630: client denied by server configuration: /var/www/html/.git/config",
+      "loggerName": "Tue Oct 27 03:41:10.571930 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["198.51.100.23"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "denied"
+        },
+        {
+          "ruleId": "suspicious-ip",
+          "ruleName": "Suspicious IP Activity",
+          "category": "NETWORK_INTRUSION",
+          "severity": "MEDIUM",
+          "matchedText": "198.51.100.23:50418] AH01630: client denied"
+        }
+      ]
+    },
+    {
+      "lineNumber": 6,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.906157300Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 03:41:10.760455 2026] [authz_core:error] [pid 1931:tid 140244888684096] [client 198.51.100.23:50420] AH01630: client denied by server configuration: /var/www/html/.aws/credentials",
+      "loggerName": "Tue Oct 27 03:41:10.760455 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["198.51.100.23"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "denied"
+        },
+        {
+          "ruleId": "suspicious-ip",
+          "ruleName": "Suspicious IP Activity",
+          "category": "NETWORK_INTRUSION",
+          "severity": "MEDIUM",
+          "matchedText": "198.51.100.23:50420] AH01630: client denied"
+        }
+      ]
+    },
+    {
+      "lineNumber": 12,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.913737200Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 03:41:12.020466 2026] [core:error] [pid 1933:tid 140244838327872] [client 198.51.100.23:50444] AH00126: Invalid URI in request '/../../../../etc/passwd' 'GET /../../../../etc/passwd HTTP/1.1'",
+      "loggerName": "Tue Oct 27 03:41:12.020466 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["198.51.100.23"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "Invalid"
+        },
+        {
+          "ruleId": "suspicious-ip",
+          "ruleName": "Suspicious IP Activity",
+          "category": "NETWORK_INTRUSION",
+          "severity": "MEDIUM",
+          "matchedText": "198.51.100.23:50444] AH00126: Invalid"
+        },
+        {
+          "ruleId": "path-traversal",
+          "ruleName": "Path Traversal Attempt",
+          "category": "WEB_ATTACK",
+          "severity": "HIGH",
+          "matchedText": "../"
+        }
+      ]
+    },
+    {
+      "lineNumber": 13,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.914735Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 03:41:12.205118 2026] [authz_core:error] [pid 1933:tid 140244829935168] [client 198.51.100.23:50448] AH01630: client denied by server configuration: /var/www/html/server-status",
+      "loggerName": "Tue Oct 27 03:41:12.205118 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["198.51.100.23"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "denied"
+        },
+        {
+          "ruleId": "suspicious-ip",
+          "ruleName": "Suspicious IP Activity",
+          "category": "NETWORK_INTRUSION",
+          "severity": "MEDIUM",
+          "matchedText": "198.51.100.23:50448] AH01630: client denied"
+        }
+      ]
+    },
+    {
+      "lineNumber": 14,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.916729400Z",
+      "level": "ERROR",
+      "severity": "CRITICAL",
+      "source": "application",
+      "message": "[Tue Oct 27 03:52:40.617340 2026] [php:error] [pid 1934:tid 140244821542464] [client 203.0.113.77:41022] PHP Fatal error:  Uncaught mysqli_sql_exception: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''1'' OR 1=1-- -' at line 1 in /var/www/html/search.php:42",
+      "loggerName": "Tue Oct 27 03:52:40.617340 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.77"],
+      "threatMatches": [
+        {
+          "ruleId": "critical-error",
+          "ruleName": "Critical System Error",
+          "category": "SYSTEM_ERROR",
+          "severity": "CRITICAL",
+          "matchedText": "Fatal"
+        },
+        {
+          "ruleId": "sql-injection",
+          "ruleName": "SQL Injection Attempt",
+          "category": "WEB_ATTACK",
+          "severity": "HIGH",
+          "matchedText": "' OR 1=1"
+        }
+      ]
+    },
+    {
+      "lineNumber": 19,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.919721700Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:11.104203 2026] [auth_basic:error] [pid 1935:tid 140244813149760] [client 203.0.113.50:61002] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:11.104203 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 20,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.920719Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:11.951640 2026] [auth_basic:error] [pid 1935:tid 140244804757056] [client 203.0.113.50:61004] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:11.951640 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 21,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.922714300Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:12.802775 2026] [auth_basic:error] [pid 1935:tid 140244796364352] [client 203.0.113.50:61008] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:12.802775 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 22,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.923711200Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:13.643310 2026] [auth_basic:error] [pid 1935:tid 140244787971648] [client 203.0.113.50:61010] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:13.643310 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 23,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.924708300Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:14.497652 2026] [auth_basic:error] [pid 1935:tid 140244779578944] [client 203.0.113.50:61014] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:14.497652 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 24,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.926701700Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:15.338021 2026] [auth_basic:error] [pid 1935:tid 140244771186240] [client 203.0.113.50:61016] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:15.338021 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 25,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.927699400Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:16.180933 2026] [auth_basic:error] [pid 1936:tid 140244762793536] [client 203.0.113.50:61020] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:16.180933 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 26,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.928696700Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:17.025548 2026] [auth_basic:error] [pid 1936:tid 140244754400832] [client 203.0.113.50:61022] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:17.025548 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    },
+    {
+      "lineNumber": 43,
+      "timestamp": "",
+      "receivedAt": "2026-12-07T13:41:42.943672800Z",
+      "level": "ERROR",
+      "severity": "HIGH",
+      "source": "application",
+      "message": "[Tue Oct 27 04:02:31.377451 2026] [auth_basic:error] [pid 1939:tid 140244611724864] [client 203.0.113.50:61074] AH01617: user admin: authentication failure for \"/admin/\": Password Mismatch",
+      "loggerName": "Tue Oct 27 04:02:31.377451 2026",
+      "threadName": "",
+      "processId": "-1",
+      "hostName": "",
+      "extractedIPs": ["203.0.113.50"],
+      "threatMatches": [
+        {
+          "ruleId": "failed-login",
+          "ruleName": "Failed Login Attempt",
+          "category": "AUTHENTICATION",
+          "severity": "MEDIUM",
+          "matchedText": "failure"
+        }
+      ]
+    }
+  ],
+  "integrityChanges": [
+  ]
+}
