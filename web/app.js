@@ -466,8 +466,7 @@
         if (hmMatch) return hmMatch[1].padStart(5, '0');
         if (/^\d{1,2}$/.test(str)) return str.padStart(2, '0') + ':00';
         if (str) return str.length > 6 ? str.slice(-5) : str;
-        const d = new Date(Date.now() - (len - 1 - idx) * 3600000);
-        return String(d.getHours()).padStart(2, '0') + ':00';
+        return String(idx % 24).padStart(2, '0') + ':00';
     }
 
     function renderCategoryChart(data) {
