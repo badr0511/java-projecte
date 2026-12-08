@@ -430,6 +430,46 @@
         return `${h}h ${m}m`;
     }
 
+    function drawChartGridAndYAxis(ctx, padLeft, padTop, plotW, plotH, maxVal) {
+        const rawTicks = [0, Math.round(maxVal / 2), maxVal];
+        const ticks = [...new Set(rawTicks)];
+
+        ctx.save();
+        ctx.font = '10px system-ui';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        ticks.forEach(val => {
+            const ratio = maxVal > 0 ? val / maxVal : 0;
+            const y = padTop + plotH - ratio * plotH;
+
+            ctx.strokeStyle = val === 0 ? 'rgba(148, 163, 184, 0.25)' : 'rgba(148, 163, 184, 0.08)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(padLeft + plotW, y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(String(val), padLeft - 8, y);
+        });
+        ctx.restore();
+    }
+
+    function formatTimelineHour(item, idx, len) {
+        const raw = item.hour ?? item.time ?? item.label ?? item.timestamp ?? '';
+        if (typeof raw === 'number') {
+            return String(raw).padStart(2, '0') + ':00';
+        }
+        const str = String(raw).trim();
+        const hmMatch = str.match(/(\d{1,2}:\d{2})/);
+        if (hmMatch) return hmMatch[1].padStart(5, '0');
+        if (/^\d{1,2}$/.test(str)) return str.padStart(2, '0') + ':00';
+        if (str) return str.length > 6 ? str.slice(-5) : str;
+        const d = new Date(Date.now() - (len - 1 - idx) * 3600000);
+        return String(d.getHours()).padStart(2, '0') + ':00';
+    }
+
     function renderCategoryChart(data) {
         const canvas = document.getElementById('chart-categories');
         if (!canvas) return;
@@ -448,26 +488,51 @@
             return;
         }
 
-        const barWidth = (canvas.width - 40) / data.length;
-        const maxCount = Math.max(...data.map(item => item.count || 1));
-        const scale = (canvas.height - 50) / maxCount;
+        const padLeft = 36;
+        const padRight = 16;
+        const padTop = 22;
+        const padBottom = 30;
+        const plotW = canvas.width - padLeft - padRight;
+        const plotH = canvas.height - padTop - padBottom;
+
+        const maxCount = Math.max(...data.map(item => item.count || 1), 1);
+        drawChartGridAndYAxis(ctx, padLeft, padTop, plotW, plotH, maxCount);
+
+        const barSlot = plotW / data.length;
+        const barW = Math.min(48, barSlot * 0.52);
 
         data.forEach((item, i) => {
-            const x = 20 + i * barWidth + barWidth / 2;
-            const h = (item.count || 0) * scale;
-            const y = canvas.height - h - 25;
+            const count = item.count || 0;
+            const cx = padLeft + i * barSlot + barSlot / 2;
+            const h = (count / maxCount) * plotH;
+            const y = padTop + plotH - h;
 
             const sev = (item.severity || '').toLowerCase();
             ctx.fillStyle = sev === 'critical' ? '#dc2626' :
                 sev === 'high' ? '#f59e0b' :
                     sev === 'medium' ? '#10b981' : '#06b6d4';
-            const w = Math.min(54, barWidth * 0.5); ctx.fillRect(x - w / 2, y, w, h);
+            ctx.fillRect(cx - barW / 2, y, barW, h);
 
-            ctx.fillStyle = '#f3f4f6';
+            // Value above bar
+            if (count > 0) {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = 'bold 10px system-ui';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(String(count), cx, Math.max(padTop - 4, y - 4));
+            }
+
+            // Category label below axis with auto-truncation to prevent overlap
+            let label = item.name || item.category || 'Threat';
             ctx.font = '10px system-ui';
+            const maxLabelW = barSlot - 6;
+            while (label.length > 3 && ctx.measureText(label).width > maxLabelW) {
+                label = label.slice(0, -2) + '…';
+            }
+            ctx.fillStyle = '#cbd5e1';
             ctx.textAlign = 'center';
-            ctx.textBaseline = 'bottom';
-            ctx.fillText(item.name || item.category || 'Threat', x, canvas.height - 8);
+            ctx.textBaseline = 'top';
+            ctx.fillText(label, cx, padTop + plotH + 8);
         });
     }
 
@@ -489,30 +554,79 @@
             return;
         }
 
+        const padLeft = 36;
+        const padRight = 20;
+        const padTop = 22;
+        const padBottom = 30;
+        const plotW = canvas.width - padLeft - padRight;
+        const plotH = canvas.height - padTop - padBottom;
+
         const maxVal = Math.max(...data.map(item => item.count || 0), 1);
+        drawChartGridAndYAxis(ctx, padLeft, padTop, plotW, plotH, maxVal);
+
+        const points = data.map((item, i) => {
+            const count = item.count || 0;
+            const x = padLeft + (i / Math.max(1, data.length - 1)) * plotW;
+            const y = padTop + plotH - (count / maxVal) * plotH;
+            return { x, y, count };
+        });
+
+        // Area fill
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.15)';
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, padTop + plotH);
+        points.forEach(pt => ctx.lineTo(pt.x, pt.y));
+        ctx.lineTo(points[points.length - 1].x, padTop + plotH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Line stroke
         ctx.strokeStyle = '#06b6d4';
         ctx.lineWidth = 2;
         ctx.beginPath();
-
-        const points = data.map((item, i) => {
-            const x = 20 + (i / Math.max(1, data.length - 1)) * (canvas.width - 40);
-            const y = canvas.height - 25 - ((item.count || 0) / maxVal) * (canvas.height - 45);
-            return { x, y };
-        });
-
         ctx.moveTo(points[0].x, points[0].y);
         for (let i = 1; i < points.length; i++) {
             ctx.lineTo(points[i].x, points[i].y);
         }
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(6, 182, 212, 0.15)';
-        ctx.lineTo(points[points.length - 1].x, canvas.height - 25);
-        ctx.lineTo(points[0].x, canvas.height - 25);
-        ctx.closePath();
-        ctx.fill();
-    }
+        // X-axis hour labels spaced cleanly (minimum 54px apart)
+        const minLabelGap = 54;
+        const maxTicks = Math.max(2, Math.floor(plotW / minLabelGap));
+        const step = Math.max(1, Math.ceil((data.length - 1) / maxTicks));
 
+        ctx.font = '10px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        for (let i = 0; i < data.length; i += step) {
+            const pt = points[i];
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pt.x, padTop + plotH);
+            ctx.lineTo(pt.x, padTop + plotH + 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(formatTimelineHour(data[i], i, data.length), pt.x, padTop + plotH + 7);
+        }
+
+        // Peak marker & count
+        const peak = points.reduce((best, pt) => (pt.count > best.count ? pt : best), points[0]);
+        if (peak && peak.count > 0) {
+            ctx.fillStyle = '#06b6d4';
+            ctx.beginPath();
+            ctx.arc(peak.x, peak.y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 10px system-ui';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(String(peak.count), peak.x, Math.max(padTop - 4, peak.y - 6));
+        }
+    }
     function renderRecentScans(scans) {
         const container = document.getElementById('recentScans') || document.getElementById('recent-suspicious-body') || document.querySelector('#recent-threats-table tbody');
         if (!container) return;
