@@ -1054,32 +1054,43 @@
         }
     }
 
+    function extractRulePattern(pat) {
+        if (typeof pat === 'string') return pat;
+        if (pat && typeof pat === 'object') {
+            return pat.pattern || pat.regex || pat.source || Object.values(pat).find(v => typeof v === 'string') || '';
+        }
+        return '';
+    }
+
     function renderRules() {
         const tbody = dom.rulesTable?.querySelector('tbody');
         if (!tbody) return;
 
         if (!state.rules.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No detection rules configured.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No detection rules configured.</td></tr>';
             return;
         }
 
-        tbody.innerHTML = state.rules.map(r => `
+        tbody.innerHTML = state.rules.map(r => {
+            const patStr = extractRulePattern(r.pattern);
+            return `
             <tr data-rule-id="${escapeHtml(r.id)}">
                 <td>
                     <input type="checkbox" data-action="toggle" data-id="${escapeHtml(r.id)}" ${r.enabled !== false ? 'checked' : ''}>
                 </td>
-                <td>${escapeHtml(r.name || r.id)}</td>
-                <td><code>${escapeHtml(r.pattern || '')}</code></td>
-                <td><span class="badge ${(r.severity || 'medium').toLowerCase()}">${escapeHtml(r.severity || 'MEDIUM')}</span></td>
+                <td><code>${escapeHtml(r.id || '')}</code></td>
+                <td>${escapeHtml(r.name || r.id || '')}</td>
                 <td>${escapeHtml(r.category || 'General')}</td>
+                <td><span class="badge ${(r.severity || 'medium').toLowerCase()}">${escapeHtml(r.severity || 'MEDIUM')}</span></td>
+                <td><code>${escapeHtml(patStr)}</code></td>
                 <td>
                     <button type="button" class="btn btn-sm" data-action="edit" data-id="${escapeHtml(r.id)}">Edit</button>
                     <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${escapeHtml(r.id)}">Delete</button>
                 </td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
     }
-
     async function handleRulesAction(e) {
         const target = e.target.closest('[data-action]');
         if (!target) return;
